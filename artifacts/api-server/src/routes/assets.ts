@@ -21,29 +21,33 @@ function requireAuth(req: Request, res: Response): boolean {
 
 async function checkSubscription(userId: string): Promise<boolean> {
   try {
-    const result = await db.execute(sql`
+    // 1. Check active subscriptions via customer email
+    const subResult = await db.execute(sql`
       SELECT s.id FROM stripe.subscriptions s
       JOIN stripe.customers c ON c.id = s.customer
-      WHERE c.email = (
-        SELECT email FROM users WHERE id = ${userId}
-      )
+      WHERE c.email = (SELECT email FROM users WHERE id = ${userId})
       AND s.status IN ('active', 'trialing')
-      AND s.metadata->>'lifetime' = 'true'
       LIMIT 1
     `);
-    if ((result.rows?.length ?? 0) > 0) return true;
+    if ((subResult.rows?.length ?? 0) > 0) return true;
 
-    const result2 = await db.execute(sql`
-      SELECT pi.id FROM stripe.payment_intents pi
-      JOIN stripe.customers c ON c.id = pi.customer
-      WHERE c.email = (
-        SELECT email FROM users WHERE id = ${userId}
-      )
-      AND pi.status = 'succeeded'
-      AND pi.metadata->>'lifetime' = 'true'
+    // 2. Check payment intents by userId in metadata (works for guest checkouts)
+    const piResult = await db.execute(sql`
+      SELECT id FROM stripe.payment_intents
+      WHERE status = 'succeeded'
+      AND metadata->>'userId' = ${userId}
       LIMIT 1
     `);
-    return (result2.rows?.length ?? 0) > 0;
+    if ((piResult.rows?.length ?? 0) > 0) return true;
+
+    // 3. Fallback: check checkout_sessions by customer_email
+    const csResult = await db.execute(sql`
+      SELECT id FROM stripe.checkout_sessions
+      WHERE customer_email = (SELECT email FROM users WHERE id = ${userId})
+      AND payment_status = 'paid'
+      LIMIT 1
+    `);
+    return (csResult.rows?.length ?? 0) > 0;
   } catch {
     return false;
   }
