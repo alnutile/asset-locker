@@ -115,7 +115,7 @@ router.get("/billing/products", async (req: Request, res: Response) => {
           'unitAmount', pr.unit_amount,
           'currency', pr.currency,
           'type', pr.type,
-          'interval', pr.recurring_interval
+          'interval', pr.recurring->>'interval'
         )) as prices
       FROM stripe.products p
       LEFT JOIN stripe.prices pr ON pr.product = p.id AND pr.active = true
@@ -175,10 +175,10 @@ router.post("/billing/checkout", async (req: Request, res: Response) => {
 
     try {
       const priceResult = await db.execute(sql`
-        SELECT type, recurring_interval FROM stripe.prices WHERE id = ${parsed.data.priceId} LIMIT 1
+        SELECT type, recurring FROM stripe.prices WHERE id = ${parsed.data.priceId} LIMIT 1
       `);
       const priceRow = priceResult.rows?.[0] as any;
-      if (priceRow?.type === "recurring") {
+      if (priceRow?.type === "recurring" || priceRow?.recurring != null) {
         sessionParams.mode = "subscription";
         delete sessionParams.payment_intent_data;
       }

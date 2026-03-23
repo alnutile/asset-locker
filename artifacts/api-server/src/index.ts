@@ -25,7 +25,7 @@ async function initStripe() {
 
   try {
     logger.info("Initializing Stripe schema...");
-    await runMigrations({ databaseUrl, schema: "stripe" });
+    await runMigrations({ databaseUrl });
     logger.info("Stripe schema ready");
 
     const { getStripeSync } = await import("./stripeClient.js");
@@ -39,7 +39,7 @@ async function initStripe() {
 
     stripeSync.syncBackfill().then(() => {
       logger.info("Stripe data sync complete");
-    }).catch((err) => {
+    }).catch((err: any) => {
       logger.error({ err }, "Stripe data sync error (non-fatal)");
     });
   } catch (error) {
@@ -54,6 +54,6 @@ app.listen(port, async (err) => {
   }
 
   logger.info({ port }, "Server listening");
-  
+
   await initStripe();
 });

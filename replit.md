@@ -91,6 +91,41 @@ Generated Zod schemas from the OpenAPI spec (e.g. `HealthCheckResponse`). Used b
 
 Generated React Query hooks and fetch client from the OpenAPI spec (e.g. `useHealthCheck`, `healthCheck`).
 
+### `artifacts/asset-board` (`@workspace/asset-board`)
+
+React + Vite frontend for the Asset Board mood board app.
+
+- Auth: Uses `@workspace/replit-auth-web` `useAuth()` hook; auth boundary in `src/components/AuthBoundary.tsx`
+- Billing: `BillingBoundary.tsx` checks for active Stripe subscription/lifetime payment before showing Board
+- Board page: `src/pages/Board.tsx` — masonry grid of assets, search, upload dialog
+- Uploader: `src/components/Uploader.tsx` — drag-and-drop multi-file via two-step presigned URL flow
+- AssetCard/AssetDetailModal: show AI tags, user tags, collection assignment
+- Sidebar: collection list with create/rename/delete
+- Paywall page: shows Stripe products/prices, initiates checkout
+
+### `artifacts/api-server` (additional routes)
+
+- `src/routes/assets.ts` — CRUD for assets + collections; AI tagging via OpenAI vision runs async after upload
+- `src/routes/billing.ts` — Stripe billing status, products, checkout session, billing portal
+- `src/routes/storage.ts` — presigned GCS upload URLs via Object Storage
+- `src/routes/auth.ts` — Replit Auth OIDC login/callback/logout
+- `src/stripeClient.ts` — Stripe client using Replit connector (never cached)
+- `src/index.ts` — runs `stripe-replit-sync` migrations + backfill on startup
+
+### Stripe Setup
+
+- Integration: Replit Stripe connector (sandbox mode)
+- Product: "Asset Board Lifetime" ($49 one-time, `prod_UCeEwBMxIVuZkq`)
+- Price: `price_1TEEwUKBFsrXfcLZJv6ITe9e`
+- Webhook: managed by `stripe-replit-sync`, endpoint at `/api/stripe/webhook`
+- Billing tables sync to `stripe.*` schema in PostgreSQL
+
+### AI Tagging
+
+- OpenAI gpt-5.2 vision model via `@workspace/integrations-openai-ai-server`
+- Runs async after asset creation: `pending → processing → done/failed`
+- Tags stored in `assets.ai_tags` (JSONB array)
+
 ### `scripts` (`@workspace/scripts`)
 
 Utility scripts package. Each script is a `.ts` file in `src/` with a corresponding npm script in `package.json`. Run scripts via `pnpm --filter @workspace/scripts run <script>`. Scripts can import any workspace package (e.g., `@workspace/db`) by adding it as a dependency in `scripts/package.json`.
