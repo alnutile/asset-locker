@@ -39,54 +39,69 @@ router.get("/billing/status", async (req: Request, res: Response) => {
   if (!requireAuth(req, res)) return;
   const userId = req.user!.id;
 
+  res.set("Cache-Control", "no-store");
+
   try {
     const { db: dbConn, usersTable } = await import("@workspace/db");
     const { eq } = await import("drizzle-orm");
     const [user] = await dbConn.select().from(usersTable).where(eq(usersTable.id, userId));
-
-    if (!user?.email) {
-      res.json(GetBillingStatusResponse.parse({ hasActiveSubscription: false, plan: null, subscriptionId: null, currentPeriodEnd: null }));
-      return;
-    }
 
     let hasActive = false;
     let plan: string | null = null;
     let subscriptionId: string | null = null;
     let currentPeriodEnd: string | null = null;
 
-    try {
-      const subsResult = await db.execute(sql`
-        SELECT s.id, s.current_period_end, p.name
-        FROM stripe.subscriptions s
-        JOIN stripe.customers c ON c.id = s.customer
-        LEFT JOIN stripe.prices pr ON pr.id = (s.items->0->>'price')
-        LEFT JOIN stripe.products p ON p.id = pr.product
-        WHERE c.email = ${user.email}
-        AND s.status IN ('active', 'trialing')
-        LIMIT 1
-      `);
-
-      if ((subsResult.rows?.length ?? 0) > 0) {
-        const row = subsResult.rows[0] as any;
-        hasActive = true;
-        subscriptionId = row.id;
-        plan = row.name ?? "Subscription";
-        currentPeriodEnd = row.current_period_end ?? null;
+    // 1. Check active subscriptions via customer email
+    if (user?.email) {
+      try {
+        const subsResult = await db.execute(sql`
+          SELECT s.id, s.current_period_end, p.name
+          FROM stripe.subscriptions s
+          JOIN stripe.customers c ON c.id = s.customer
+          LEFT JOIN stripe.prices pr ON pr.id = (s.items->0->>'price')
+          LEFT JOIN stripe.products p ON p.id = pr.product
+          WHERE c.email = ${user.email}
+          AND s.status IN ('active', 'trialing')
+          LIMIT 1
+        `);
+        if ((subsResult.rows?.length ?? 0) > 0) {
+          const row = subsResult.rows[0] as any;
+          hasActive = true;
+          subscriptionId = row.id;
+          plan = row.name ?? "Subscription";
+          currentPeriodEnd = row.current_period_end ?? null;
+        }
+      } catch {
       }
-    } catch {
     }
 
+    // 2. Check lifetime payment by userId in metadata (most reliable — works for guest checkouts)
     if (!hasActive) {
       try {
         const piResult = await db.execute(sql`
-          SELECT pi.id FROM stripe.payment_intents pi
-          JOIN stripe.customers c ON c.id = pi.customer
-          WHERE c.email = ${user.email}
-          AND pi.status = 'succeeded'
-          AND (pi.metadata->>'lifetime' = 'true' OR pi.metadata->>'type' = 'lifetime')
+          SELECT id FROM stripe.payment_intents
+          WHERE status = 'succeeded'
+          AND metadata->>'userId' = ${userId}
           LIMIT 1
         `);
         if ((piResult.rows?.length ?? 0) > 0) {
+          hasActive = true;
+          plan = "Lifetime Access";
+        }
+      } catch {
+      }
+    }
+
+    // 3. Fallback: check checkout_sessions by customer_email with payment_status=paid
+    if (!hasActive && user?.email) {
+      try {
+        const csResult = await db.execute(sql`
+          SELECT id FROM stripe.checkout_sessions
+          WHERE customer_email = ${user.email}
+          AND payment_status = 'paid'
+          LIMIT 1
+        `);
+        if ((csResult.rows?.length ?? 0) > 0) {
           hasActive = true;
           plan = "Lifetime Access";
         }
