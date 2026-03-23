@@ -1,0 +1,18 @@
+packages:
+  "framer-motion": "For smooth page transitions and beautiful modal animations"
+  "react-dropzone": "For handling drag-and-drop file uploads gracefully"
+  "clsx": "Utility for constructing className strings conditionally"
+  "tailwind-merge": "Utility for merging tailwind classes without conflicts"
+  "date-fns": "For formatting asset creation dates"
+  "@radix-ui/react-dialog": "For accessible and customizable modals"
+  "@radix-ui/react-slot": "For component composition"
+
+images:
+  - path: "artifacts/asset-board/public/images/hero-bg.png"
+    description: "Abstract, elegant dark mode gradient mesh with deep charcoal, subtle indigo and soft light leaks, professional photography studio aesthetic"
+    aspect_ratio: "16:9"
+
+notes:
+  - Assumes standard API routes are available at /api/*
+  - Uses @workspace/api-client-react for data fetching
+  - Relies on Replit's OIDC implementation for auth endpoints

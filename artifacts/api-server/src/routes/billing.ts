@@ -1,0 +1,224 @@
+import { Router, type IRouter, type Request, type Response } from "express";
+import { sql } from "drizzle-orm";
+import { db } from "@workspace/db";
+import {
+  CreateCheckoutSessionBody,
+  GetBillingStatusResponse,
+  CreateCheckoutSessionResponse,
+  CreatePortalSessionResponse,
+  ListProductsResponse,
+} from "@workspace/api-zod";
+
+const router: IRouter = Router();
+
+function requireAuth(req: Request, res: Response): boolean {
+  if (!req.isAuthenticated()) {
+    res.status(401).json({ error: "Unauthorized" });
+    return false;
+  }
+  return true;
+}
+
+async function getStripeCustomerId(userId: string): Promise<string | null> {
+  const { db: dbConn, usersTable } = await import("@workspace/db");
+  const { eq } = await import("drizzle-orm");
+  const [user] = await dbConn.select().from(usersTable).where(eq(usersTable.id, userId));
+  if (!user?.email) return null;
+
+  try {
+    const result = await db.execute(sql`
+      SELECT id FROM stripe.customers WHERE email = ${user.email} LIMIT 1
+    `);
+    return (result.rows?.[0] as any)?.id ?? null;
+  } catch {
+    return null;
+  }
+}
+
+router.get("/billing/status", async (req: Request, res: Response) => {
+  if (!requireAuth(req, res)) return;
+  const userId = req.user!.id;
+
+  try {
+    const { db: dbConn, usersTable } = await import("@workspace/db");
+    const { eq } = await import("drizzle-orm");
+    const [user] = await dbConn.select().from(usersTable).where(eq(usersTable.id, userId));
+
+    if (!user?.email) {
+      res.json(GetBillingStatusResponse.parse({ hasActiveSubscription: false, plan: null, subscriptionId: null, currentPeriodEnd: null }));
+      return;
+    }
+
+    let hasActive = false;
+    let plan: string | null = null;
+    let subscriptionId: string | null = null;
+    let currentPeriodEnd: string | null = null;
+
+    try {
+      const subsResult = await db.execute(sql`
+        SELECT s.id, s.current_period_end, p.name
+        FROM stripe.subscriptions s
+        JOIN stripe.customers c ON c.id = s.customer
+        LEFT JOIN stripe.prices pr ON pr.id = (s.items->0->>'price')
+        LEFT JOIN stripe.products p ON p.id = pr.product
+        WHERE c.email = ${user.email}
+        AND s.status IN ('active', 'trialing')
+        LIMIT 1
+      `);
+
+      if ((subsResult.rows?.length ?? 0) > 0) {
+        const row = subsResult.rows[0] as any;
+        hasActive = true;
+        subscriptionId = row.id;
+        plan = row.name ?? "Subscription";
+        currentPeriodEnd = row.current_period_end ?? null;
+      }
+    } catch {
+    }
+
+    if (!hasActive) {
+      try {
+        const piResult = await db.execute(sql`
+          SELECT pi.id FROM stripe.payment_intents pi
+          JOIN stripe.customers c ON c.id = pi.customer
+          WHERE c.email = ${user.email}
+          AND pi.status = 'succeeded'
+          AND (pi.metadata->>'lifetime' = 'true' OR pi.metadata->>'type' = 'lifetime')
+          LIMIT 1
+        `);
+        if ((piResult.rows?.length ?? 0) > 0) {
+          hasActive = true;
+          plan = "Lifetime Access";
+        }
+      } catch {
+      }
+    }
+
+    res.json(GetBillingStatusResponse.parse({
+      hasActiveSubscription: hasActive,
+      plan: plan ?? null,
+      subscriptionId: subscriptionId ?? null,
+      currentPeriodEnd: currentPeriodEnd ? String(currentPeriodEnd) : null,
+    }));
+  } catch (error) {
+    req.log.error({ err: error }, "Error getting billing status");
+    res.status(500).json({ error: "Failed to get billing status" });
+  }
+});
+
+router.get("/billing/products", async (req: Request, res: Response) => {
+  try {
+    const productsResult = await db.execute(sql`
+      SELECT p.id, p.name, p.description,
+        json_agg(json_build_object(
+          'id', pr.id,
+          'unitAmount', pr.unit_amount,
+          'currency', pr.currency,
+          'type', pr.type,
+          'interval', pr.recurring_interval
+        )) as prices
+      FROM stripe.products p
+      LEFT JOIN stripe.prices pr ON pr.product = p.id AND pr.active = true
+      WHERE p.active = true
+      GROUP BY p.id, p.name, p.description
+      ORDER BY p.created DESC
+    `);
+
+    const products = (productsResult.rows ?? []).map((r: any) => ({
+      id: r.id,
+      name: r.name,
+      description: r.description ?? null,
+      prices: (Array.isArray(r.prices) ? r.prices : []).filter((p: any) => p.id),
+    }));
+
+    res.json(ListProductsResponse.parse({ products }));
+  } catch (error) {
+    req.log.error({ err: error }, "Error listing products");
+    res.json(ListProductsResponse.parse({ products: [] }));
+  }
+});
+
+router.post("/billing/checkout", async (req: Request, res: Response) => {
+  if (!requireAuth(req, res)) return;
+  const userId = req.user!.id;
+
+  const parsed = CreateCheckoutSessionBody.safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({ error: "Invalid request body" });
+    return;
+  }
+
+  try {
+    const { getUncachableStripeClient } = await import("../stripeClient.js");
+    const stripe = await getUncachableStripeClient();
+
+    const { db: dbConn, usersTable } = await import("@workspace/db");
+    const { eq } = await import("drizzle-orm");
+    const [user] = await dbConn.select().from(usersTable).where(eq(usersTable.id, userId));
+
+    const origin = `https://${process.env.REPLIT_DOMAINS?.split(",")[0]}`;
+    const successUrl = `${origin}/?checkout=success`;
+    const cancelUrl = `${origin}/?checkout=cancelled`;
+
+    const sessionParams: any = {
+      mode: "payment",
+      line_items: [{ price: parsed.data.priceId, quantity: 1 }],
+      success_url: successUrl,
+      cancel_url: cancelUrl,
+      metadata: { userId, lifetime: "true", type: "lifetime" },
+      payment_intent_data: { metadata: { userId, lifetime: "true", type: "lifetime" } },
+    };
+
+    if (user?.email) {
+      sessionParams.customer_email = user.email;
+    }
+
+    try {
+      const priceResult = await db.execute(sql`
+        SELECT type, recurring_interval FROM stripe.prices WHERE id = ${parsed.data.priceId} LIMIT 1
+      `);
+      const priceRow = priceResult.rows?.[0] as any;
+      if (priceRow?.type === "recurring") {
+        sessionParams.mode = "subscription";
+        delete sessionParams.payment_intent_data;
+      }
+    } catch {
+    }
+
+    const session = await stripe.checkout.sessions.create(sessionParams);
+
+    res.json(CreateCheckoutSessionResponse.parse({ url: session.url! }));
+  } catch (error) {
+    req.log.error({ err: error }, "Error creating checkout session");
+    res.status(500).json({ error: "Failed to create checkout session" });
+  }
+});
+
+router.post("/billing/portal", async (req: Request, res: Response) => {
+  if (!requireAuth(req, res)) return;
+  const userId = req.user!.id;
+
+  try {
+    const customerId = await getStripeCustomerId(userId);
+    if (!customerId) {
+      res.status(404).json({ error: "No billing account found" });
+      return;
+    }
+
+    const { getUncachableStripeClient } = await import("../stripeClient.js");
+    const stripe = await getUncachableStripeClient();
+
+    const origin = `https://${process.env.REPLIT_DOMAINS?.split(",")[0]}`;
+    const session = await stripe.billingPortal.sessions.create({
+      customer: customerId,
+      return_url: origin,
+    });
+
+    res.json(CreatePortalSessionResponse.parse({ url: session.url }));
+  } catch (error) {
+    req.log.error({ err: error }, "Error creating portal session");
+    res.status(500).json({ error: "Failed to create portal session" });
+  }
+});
+
+export default router;

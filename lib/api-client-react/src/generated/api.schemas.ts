@@ -8,3 +8,190 @@
 export interface HealthStatus {
   status: string;
 }
+
+export interface AuthUser {
+  id: string;
+  /** @nullable */
+  email: string | null;
+  /** @nullable */
+  firstName: string | null;
+  /** @nullable */
+  lastName: string | null;
+  /** @nullable */
+  profileImageUrl: string | null;
+}
+
+export interface AuthUserEnvelope {
+  user: AuthUser | null;
+}
+
+export interface MobileTokenExchangeRequest {
+  /** @minLength 1 */
+  code: string;
+  /** @minLength 1 */
+  code_verifier: string;
+  /** @minLength 1 */
+  redirect_uri: string;
+  /** @minLength 1 */
+  state: string;
+  /** @minLength 1 */
+  nonce?: string;
+}
+
+export interface MobileTokenExchangeSuccess {
+  token: string;
+}
+
+export const LogoutSuccessValue = {
+  success: true,
+} as const;
+export type LogoutSuccess = typeof LogoutSuccessValue;
+
+export interface ErrorEnvelope {
+  error: string;
+}
+
+export interface UploadUrlRequest {
+  /** @minLength 1 */
+  name: string;
+  /** @minimum 1 */
+  size: number;
+  /** @minLength 1 */
+  contentType: string;
+}
+
+export interface UploadUrlResponse {
+  uploadURL: string;
+  objectPath: string;
+  metadata?: UploadUrlRequest;
+}
+
+export type AssetAiTagsStatus =
+  (typeof AssetAiTagsStatus)[keyof typeof AssetAiTagsStatus];
+
+export const AssetAiTagsStatus = {
+  pending: "pending",
+  processing: "processing",
+  done: "done",
+  failed: "failed",
+} as const;
+
+export interface Asset {
+  id: string;
+  userId: string;
+  objectPath: string;
+  filename: string;
+  contentType: string;
+  sizeBytes: number;
+  aiTags: string[];
+  userTags: string[];
+  aiTagsStatus: AssetAiTagsStatus;
+  /** @nullable */
+  collectionId?: string | null;
+  createdAt: string;
+}
+
+export interface AssetListResponse {
+  assets: Asset[];
+}
+
+export interface CreateAssetRequest {
+  objectPath: string;
+  filename: string;
+  contentType: string;
+  sizeBytes: number;
+  /** @nullable */
+  collectionId?: string | null;
+}
+
+export interface UpdateAssetRequest {
+  userTags?: string[];
+  /** @nullable */
+  collectionId?: string | null;
+}
+
+export interface Collection {
+  id: string;
+  userId: string;
+  name: string;
+  createdAt: string;
+}
+
+export interface CollectionListResponse {
+  collections: Collection[];
+}
+
+export interface CreateCollectionRequest {
+  /** @minLength 1 */
+  name: string;
+}
+
+export interface BillingStatusResponse {
+  hasActiveSubscription: boolean;
+  /** @nullable */
+  plan: string | null;
+  /** @nullable */
+  subscriptionId?: string | null;
+  /** @nullable */
+  currentPeriodEnd?: string | null;
+}
+
+export interface CreateCheckoutRequest {
+  priceId: string;
+}
+
+export interface CheckoutResponse {
+  url: string;
+}
+
+export interface PortalResponse {
+  url: string;
+}
+
+export interface Price {
+  id: string;
+  /** @nullable */
+  unitAmount: number | null;
+  currency: string;
+  type: string;
+  /** @nullable */
+  interval?: string | null;
+}
+
+export interface Product {
+  id: string;
+  name: string;
+  /** @nullable */
+  description: string | null;
+  prices: Price[];
+}
+
+export interface ProductListResponse {
+  products: Product[];
+}
+
+/**
+ * Opaque session token — Bearer <sid>.
+ */
+export type AuthorizationSessionHeaderParameter = string;
+
+export type BeginBrowserLoginParams = {
+  returnTo?: string;
+};
+
+export type HandleBrowserLoginCallbackParams = {
+  code?: string;
+  state?: string;
+  iss?: string;
+};
+
+export type ListAssetsParams = {
+  /**
+   * Search query for tags, AI tags, filename
+   */
+  search?: string;
+  /**
+   * Filter by collection ID
+   */
+  collectionId?: string;
+};

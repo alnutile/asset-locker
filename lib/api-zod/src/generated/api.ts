@@ -14,3 +14,312 @@ import * as zod from "zod";
 export const HealthCheckResponse = zod.object({
   status: zod.string(),
 });
+
+/**
+ * @summary Get the currently authenticated user
+ */
+export const GetCurrentAuthUserHeader = zod.object({
+  Authorization: zod
+    .string()
+    .optional()
+    .describe("Opaque session token — Bearer <sid>."),
+});
+
+export const GetCurrentAuthUserResponse = zod.object({
+  user: zod.union([
+    zod.object({
+      id: zod.string(),
+      email: zod.string().email().nullable(),
+      firstName: zod.string().nullable(),
+      lastName: zod.string().nullable(),
+      profileImageUrl: zod.string().nullable(),
+    }),
+    zod.null(),
+  ]),
+});
+
+/**
+ * @summary Start the browser OIDC login flow
+ */
+export const BeginBrowserLoginQueryParams = zod.object({
+  returnTo: zod.coerce.string().optional(),
+});
+
+/**
+ * @summary Complete the browser OIDC login flow
+ */
+export const HandleBrowserLoginCallbackQueryParams = zod.object({
+  code: zod.coerce.string().optional(),
+  state: zod.coerce.string().optional(),
+  iss: zod.coerce.string().url().optional(),
+});
+
+/**
+ * @summary Clear the session and begin OIDC logout
+ */
+export const LogoutBrowserSessionHeader = zod.object({
+  Authorization: zod
+    .string()
+    .optional()
+    .describe("Opaque session token — Bearer <sid>."),
+});
+
+/**
+ * @summary Exchange a mobile OIDC code for a session token
+ */
+
+export const ExchangeMobileAuthorizationCodeBody = zod.object({
+  code: zod.string().min(1),
+  code_verifier: zod.string().min(1),
+  redirect_uri: zod.string().url().min(1),
+  state: zod.string().min(1),
+  nonce: zod.string().min(1).optional(),
+});
+
+export const ExchangeMobileAuthorizationCodeResponse = zod.object({
+  token: zod.string(),
+});
+
+/**
+ * @summary Delete a mobile session token
+ */
+export const LogoutMobileSessionHeader = zod.object({
+  Authorization: zod
+    .string()
+    .optional()
+    .describe("Opaque session token — Bearer <sid>."),
+});
+
+export const LogoutMobileSessionResponse = zod.object({
+  success: zod.boolean(),
+});
+
+/**
+ * @summary Request a presigned URL for file upload
+ */
+
+export const RequestUploadUrlBody = zod.object({
+  name: zod.string().min(1),
+  size: zod.number().min(1),
+  contentType: zod.string().min(1),
+});
+
+export const RequestUploadUrlResponse = zod.object({
+  uploadURL: zod.string().url(),
+  objectPath: zod.string(),
+  metadata: zod
+    .object({
+      name: zod.string().min(1),
+      size: zod.number().min(1),
+      contentType: zod.string().min(1),
+    })
+    .optional(),
+});
+
+/**
+ * @summary Serve a public asset
+ */
+export const GetPublicObjectParams = zod.object({
+  filePath: zod.coerce.string(),
+});
+
+/**
+ * @summary Serve a private object entity
+ */
+export const GetStorageObjectParams = zod.object({
+  objectPath: zod.coerce.string(),
+});
+
+/**
+ * @summary List all assets for the current user
+ */
+export const ListAssetsQueryParams = zod.object({
+  search: zod.coerce
+    .string()
+    .optional()
+    .describe("Search query for tags, AI tags, filename"),
+  collectionId: zod.coerce
+    .string()
+    .optional()
+    .describe("Filter by collection ID"),
+});
+
+export const ListAssetsResponse = zod.object({
+  assets: zod.array(
+    zod.object({
+      id: zod.string(),
+      userId: zod.string(),
+      objectPath: zod.string(),
+      filename: zod.string(),
+      contentType: zod.string(),
+      sizeBytes: zod.number(),
+      aiTags: zod.array(zod.string()),
+      userTags: zod.array(zod.string()),
+      aiTagsStatus: zod.enum(["pending", "processing", "done", "failed"]),
+      collectionId: zod.string().nullish(),
+      createdAt: zod.date(),
+    }),
+  ),
+});
+
+/**
+ * @summary Register an uploaded image as an asset
+ */
+export const CreateAssetBody = zod.object({
+  objectPath: zod.string(),
+  filename: zod.string(),
+  contentType: zod.string(),
+  sizeBytes: zod.number(),
+  collectionId: zod.string().nullish(),
+});
+
+/**
+ * @summary Get a single asset
+ */
+export const GetAssetParams = zod.object({
+  id: zod.coerce.string(),
+});
+
+export const GetAssetResponse = zod.object({
+  id: zod.string(),
+  userId: zod.string(),
+  objectPath: zod.string(),
+  filename: zod.string(),
+  contentType: zod.string(),
+  sizeBytes: zod.number(),
+  aiTags: zod.array(zod.string()),
+  userTags: zod.array(zod.string()),
+  aiTagsStatus: zod.enum(["pending", "processing", "done", "failed"]),
+  collectionId: zod.string().nullish(),
+  createdAt: zod.date(),
+});
+
+/**
+ * @summary Update asset tags or collection
+ */
+export const UpdateAssetParams = zod.object({
+  id: zod.coerce.string(),
+});
+
+export const UpdateAssetBody = zod.object({
+  userTags: zod.array(zod.string()).optional(),
+  collectionId: zod.string().nullish(),
+});
+
+export const UpdateAssetResponse = zod.object({
+  id: zod.string(),
+  userId: zod.string(),
+  objectPath: zod.string(),
+  filename: zod.string(),
+  contentType: zod.string(),
+  sizeBytes: zod.number(),
+  aiTags: zod.array(zod.string()),
+  userTags: zod.array(zod.string()),
+  aiTagsStatus: zod.enum(["pending", "processing", "done", "failed"]),
+  collectionId: zod.string().nullish(),
+  createdAt: zod.date(),
+});
+
+/**
+ * @summary Delete an asset
+ */
+export const DeleteAssetParams = zod.object({
+  id: zod.coerce.string(),
+});
+
+/**
+ * @summary List all collections for the current user
+ */
+export const ListCollectionsResponse = zod.object({
+  collections: zod.array(
+    zod.object({
+      id: zod.string(),
+      userId: zod.string(),
+      name: zod.string(),
+      createdAt: zod.date(),
+    }),
+  ),
+});
+
+/**
+ * @summary Create a new collection
+ */
+
+export const CreateCollectionBody = zod.object({
+  name: zod.string().min(1),
+});
+
+/**
+ * @summary Update a collection name
+ */
+export const UpdateCollectionParams = zod.object({
+  id: zod.coerce.string(),
+});
+
+export const UpdateCollectionBody = zod.object({
+  name: zod.string().min(1),
+});
+
+export const UpdateCollectionResponse = zod.object({
+  id: zod.string(),
+  userId: zod.string(),
+  name: zod.string(),
+  createdAt: zod.date(),
+});
+
+/**
+ * @summary Delete a collection
+ */
+export const DeleteCollectionParams = zod.object({
+  id: zod.coerce.string(),
+});
+
+/**
+ * @summary Get the current user's subscription status
+ */
+export const GetBillingStatusResponse = zod.object({
+  hasActiveSubscription: zod.boolean(),
+  plan: zod.string().nullable(),
+  subscriptionId: zod.string().nullish(),
+  currentPeriodEnd: zod.string().nullish(),
+});
+
+/**
+ * @summary Create a Stripe checkout session for subscription
+ */
+export const CreateCheckoutSessionBody = zod.object({
+  priceId: zod.string(),
+});
+
+export const CreateCheckoutSessionResponse = zod.object({
+  url: zod.string().url(),
+});
+
+/**
+ * @summary Create a Stripe customer portal session
+ */
+export const CreatePortalSessionResponse = zod.object({
+  url: zod.string().url(),
+});
+
+/**
+ * @summary List available subscription products and prices
+ */
+export const ListProductsResponse = zod.object({
+  products: zod.array(
+    zod.object({
+      id: zod.string(),
+      name: zod.string(),
+      description: zod.string().nullable(),
+      prices: zod.array(
+        zod.object({
+          id: zod.string(),
+          unitAmount: zod.number().nullable(),
+          currency: zod.string(),
+          type: zod.string(),
+          interval: zod.string().nullish(),
+        }),
+      ),
+    }),
+  ),
+});

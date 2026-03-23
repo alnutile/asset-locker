@@ -1,8 +1,16 @@
 import { Router, type IRouter } from "express";
 import healthRouter from "./health";
+import authRouter from "./auth";
+import storageRouter from "./storage";
+import assetsRouter from "./assets";
+import billingRouter from "./billing";
 
 const router: IRouter = Router();
 
 router.use(healthRouter);
+router.use(authRouter);
+router.use(storageRouter);
+router.use(assetsRouter);
+router.use(billingRouter);
 
 export default router;

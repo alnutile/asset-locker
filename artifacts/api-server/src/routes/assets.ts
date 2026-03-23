@@ -1,0 +1,419 @@
+import { Router, type IRouter, type Request, type Response } from "express";
+import { randomUUID } from "crypto";
+import { db, assetsTable, collectionsTable } from "@workspace/db";
+import {
+  CreateAssetBody,
+  UpdateAssetBody,
+  ListAssetsQueryParams,
+  CreateCollectionBody,
+} from "@workspace/api-zod";
+import { eq, and, or, sql } from "drizzle-orm";
+
+const router: IRouter = Router();
+
+function requireAuth(req: Request, res: Response): boolean {
+  if (!req.isAuthenticated()) {
+    res.status(401).json({ error: "Unauthorized" });
+    return false;
+  }
+  return true;
+}
+
+async function checkSubscription(userId: string): Promise<boolean> {
+  try {
+    const result = await db.execute(sql`
+      SELECT s.id FROM stripe.subscriptions s
+      JOIN stripe.customers c ON c.id = s.customer
+      WHERE c.email = (
+        SELECT email FROM users WHERE id = ${userId}
+      )
+      AND s.status IN ('active', 'trialing')
+      AND s.metadata->>'lifetime' = 'true'
+      LIMIT 1
+    `);
+    if ((result.rows?.length ?? 0) > 0) return true;
+
+    const result2 = await db.execute(sql`
+      SELECT pi.id FROM stripe.payment_intents pi
+      JOIN stripe.customers c ON c.id = pi.customer
+      WHERE c.email = (
+        SELECT email FROM users WHERE id = ${userId}
+      )
+      AND pi.status = 'succeeded'
+      AND pi.metadata->>'lifetime' = 'true'
+      LIMIT 1
+    `);
+    return (result2.rows?.length ?? 0) > 0;
+  } catch {
+    return false;
+  }
+}
+
+router.get("/assets", async (req: Request, res: Response) => {
+  if (!requireAuth(req, res)) return;
+  const userId = req.user!.id;
+
+  const queryParsed = ListAssetsQueryParams.safeParse(req.query);
+  const search = queryParsed.success ? queryParsed.data.search : undefined;
+  const collectionId = queryParsed.success ? queryParsed.data.collectionId : undefined;
+
+  try {
+    let query = db
+      .select()
+      .from(assetsTable)
+      .where(eq(assetsTable.userId, userId))
+      .$dynamic();
+
+    if (collectionId) {
+      query = query.where(
+        and(eq(assetsTable.userId, userId), eq(assetsTable.collectionId, collectionId))
+      );
+    }
+
+    let assets = await query;
+
+    if (search && search.trim()) {
+      const lower = search.toLowerCase();
+      assets = assets.filter((a) => {
+        const inFilename = a.filename.toLowerCase().includes(lower);
+        const inAiTags = (a.aiTags as string[]).some((t) =>
+          t.toLowerCase().includes(lower)
+        );
+        const inUserTags = (a.userTags as string[]).some((t) =>
+          t.toLowerCase().includes(lower)
+        );
+        return inFilename || inAiTags || inUserTags;
+      });
+    }
+
+    assets.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+
+    res.json({
+      assets: assets.map((a) => ({
+        ...a,
+        aiTags: (a.aiTags as string[]) ?? [],
+        userTags: (a.userTags as string[]) ?? [],
+        createdAt: a.createdAt.toISOString(),
+      })),
+    });
+  } catch (error) {
+    req.log.error({ err: error }, "Error listing assets");
+    res.status(500).json({ error: "Failed to list assets" });
+  }
+});
+
+router.post("/assets", async (req: Request, res: Response) => {
+  if (!requireAuth(req, res)) return;
+  const userId = req.user!.id;
+
+  const parsed = CreateAssetBody.safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({ error: "Invalid request body" });
+    return;
+  }
+
+  const hasSub = await checkSubscription(userId);
+  if (!hasSub) {
+    res.status(402).json({ error: "Active subscription required" });
+    return;
+  }
+
+  try {
+    const id = randomUUID();
+    const [asset] = await db
+      .insert(assetsTable)
+      .values({
+        id,
+        userId,
+        objectPath: parsed.data.objectPath,
+        filename: parsed.data.filename,
+        contentType: parsed.data.contentType,
+        sizeBytes: parsed.data.sizeBytes,
+        collectionId: parsed.data.collectionId ?? null,
+        aiTags: [],
+        userTags: [],
+        aiTagsStatus: "pending",
+        createdAt: new Date(),
+        updatedAt: new Date(),
+      })
+      .returning();
+
+    res.status(201).json({
+      ...asset,
+      aiTags: (asset.aiTags as string[]) ?? [],
+      userTags: (asset.userTags as string[]) ?? [],
+      createdAt: asset.createdAt.toISOString(),
+    });
+
+    scheduleAiTagging(id, userId, asset.objectPath).catch((err) =>
+      req.log.error({ err }, "AI tagging failed for asset " + id)
+    );
+  } catch (error) {
+    req.log.error({ err: error }, "Error creating asset");
+    res.status(500).json({ error: "Failed to create asset" });
+  }
+});
+
+router.get("/assets/:id", async (req: Request, res: Response) => {
+  if (!requireAuth(req, res)) return;
+  const userId = req.user!.id;
+
+  try {
+    const [asset] = await db
+      .select()
+      .from(assetsTable)
+      .where(and(eq(assetsTable.id, req.params.id), eq(assetsTable.userId, userId)));
+
+    if (!asset) {
+      res.status(404).json({ error: "Asset not found" });
+      return;
+    }
+
+    res.json({
+      ...asset,
+      aiTags: (asset.aiTags as string[]) ?? [],
+      userTags: (asset.userTags as string[]) ?? [],
+      createdAt: asset.createdAt.toISOString(),
+    });
+  } catch (error) {
+    req.log.error({ err: error }, "Error getting asset");
+    res.status(500).json({ error: "Failed to get asset" });
+  }
+});
+
+router.patch("/assets/:id", async (req: Request, res: Response) => {
+  if (!requireAuth(req, res)) return;
+  const userId = req.user!.id;
+
+  const parsed = UpdateAssetBody.safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({ error: "Invalid request body" });
+    return;
+  }
+
+  try {
+    const updates: Partial<typeof assetsTable.$inferInsert> = {
+      updatedAt: new Date(),
+    };
+
+    if (parsed.data.userTags !== undefined) {
+      updates.userTags = parsed.data.userTags;
+    }
+    if ("collectionId" in parsed.data) {
+      updates.collectionId = parsed.data.collectionId ?? null;
+    }
+
+    const [asset] = await db
+      .update(assetsTable)
+      .set(updates)
+      .where(and(eq(assetsTable.id, req.params.id), eq(assetsTable.userId, userId)))
+      .returning();
+
+    if (!asset) {
+      res.status(404).json({ error: "Asset not found" });
+      return;
+    }
+
+    res.json({
+      ...asset,
+      aiTags: (asset.aiTags as string[]) ?? [],
+      userTags: (asset.userTags as string[]) ?? [],
+      createdAt: asset.createdAt.toISOString(),
+    });
+  } catch (error) {
+    req.log.error({ err: error }, "Error updating asset");
+    res.status(500).json({ error: "Failed to update asset" });
+  }
+});
+
+router.delete("/assets/:id", async (req: Request, res: Response) => {
+  if (!requireAuth(req, res)) return;
+  const userId = req.user!.id;
+
+  try {
+    const result = await db
+      .delete(assetsTable)
+      .where(and(eq(assetsTable.id, req.params.id), eq(assetsTable.userId, userId)))
+      .returning();
+
+    if (!result.length) {
+      res.status(404).json({ error: "Asset not found" });
+      return;
+    }
+
+    res.status(204).send();
+  } catch (error) {
+    req.log.error({ err: error }, "Error deleting asset");
+    res.status(500).json({ error: "Failed to delete asset" });
+  }
+});
+
+router.get("/collections", async (req: Request, res: Response) => {
+  if (!requireAuth(req, res)) return;
+  const userId = req.user!.id;
+
+  try {
+    const collections = await db
+      .select()
+      .from(collectionsTable)
+      .where(eq(collectionsTable.userId, userId));
+
+    res.json({
+      collections: collections.map((c) => ({
+        ...c,
+        createdAt: c.createdAt.toISOString(),
+      })),
+    });
+  } catch (error) {
+    req.log.error({ err: error }, "Error listing collections");
+    res.status(500).json({ error: "Failed to list collections" });
+  }
+});
+
+router.post("/collections", async (req: Request, res: Response) => {
+  if (!requireAuth(req, res)) return;
+  const userId = req.user!.id;
+
+  const parsed = CreateCollectionBody.safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({ error: "Invalid request body" });
+    return;
+  }
+
+  try {
+    const [collection] = await db
+      .insert(collectionsTable)
+      .values({
+        id: randomUUID(),
+        userId,
+        name: parsed.data.name,
+        createdAt: new Date(),
+      })
+      .returning();
+
+    res.status(201).json({
+      ...collection,
+      createdAt: collection.createdAt.toISOString(),
+    });
+  } catch (error) {
+    req.log.error({ err: error }, "Error creating collection");
+    res.status(500).json({ error: "Failed to create collection" });
+  }
+});
+
+router.patch("/collections/:id", async (req: Request, res: Response) => {
+  if (!requireAuth(req, res)) return;
+  const userId = req.user!.id;
+
+  const parsed = CreateCollectionBody.safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({ error: "Invalid request body" });
+    return;
+  }
+
+  try {
+    const [collection] = await db
+      .update(collectionsTable)
+      .set({ name: parsed.data.name })
+      .where(and(eq(collectionsTable.id, req.params.id), eq(collectionsTable.userId, userId)))
+      .returning();
+
+    if (!collection) {
+      res.status(404).json({ error: "Collection not found" });
+      return;
+    }
+
+    res.json({
+      ...collection,
+      createdAt: collection.createdAt.toISOString(),
+    });
+  } catch (error) {
+    req.log.error({ err: error }, "Error updating collection");
+    res.status(500).json({ error: "Failed to update collection" });
+  }
+});
+
+router.delete("/collections/:id", async (req: Request, res: Response) => {
+  if (!requireAuth(req, res)) return;
+  const userId = req.user!.id;
+
+  try {
+    await db
+      .update(assetsTable)
+      .set({ collectionId: null })
+      .where(and(eq(assetsTable.collectionId, req.params.id), eq(assetsTable.userId, userId)));
+
+    const result = await db
+      .delete(collectionsTable)
+      .where(and(eq(collectionsTable.id, req.params.id), eq(collectionsTable.userId, userId)))
+      .returning();
+
+    if (!result.length) {
+      res.status(404).json({ error: "Collection not found" });
+      return;
+    }
+
+    res.status(204).send();
+  } catch (error) {
+    req.log.error({ err: error }, "Error deleting collection");
+    res.status(500).json({ error: "Failed to delete collection" });
+  }
+});
+
+async function scheduleAiTagging(assetId: string, userId: string, objectPath: string) {
+  await db
+    .update(assetsTable)
+    .set({ aiTagsStatus: "processing" })
+    .where(eq(assetsTable.id, assetId));
+
+  try {
+    const { openai } = await import("@workspace/integrations-openai-ai-server");
+
+    const imageUrl = `http://localhost:${process.env.PORT ?? 8080}/api/storage${objectPath}`;
+
+    const response = await openai.chat.completions.create({
+      model: "gpt-5.2",
+      max_completion_tokens: 512,
+      messages: [
+        {
+          role: "user",
+          content: [
+            {
+              type: "text",
+              text: `Analyze this image and return a JSON array of descriptive tags. 
+Tags should include: subjects, colors, mood, style, objects, setting, and any other relevant descriptors.
+Return ONLY a JSON array of strings, no other text. Example: ["sunset","orange","beach","peaceful","nature"]`,
+            },
+            {
+              type: "image_url",
+              image_url: { url: imageUrl },
+            },
+          ],
+        },
+      ],
+    });
+
+    const content = response.choices[0]?.message?.content ?? "[]";
+    let tags: string[] = [];
+    try {
+      const cleaned = content.trim().replace(/^```json\s*/, "").replace(/```\s*$/, "");
+      tags = JSON.parse(cleaned);
+      if (!Array.isArray(tags)) tags = [];
+    } catch {
+      tags = [];
+    }
+
+    await db
+      .update(assetsTable)
+      .set({ aiTags: tags, aiTagsStatus: "done" })
+      .where(eq(assetsTable.id, assetId));
+  } catch (err) {
+    await db
+      .update(assetsTable)
+      .set({ aiTagsStatus: "failed" })
+      .where(eq(assetsTable.id, assetId));
+    throw err;
+  }
+}
+
+export default router;
