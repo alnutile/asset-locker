@@ -1,6 +1,7 @@
 import { runMigrations } from "stripe-replit-sync";
 import app from "./app";
 import { logger } from "./lib/logger";
+import { retryAiTaggingForFailed } from "./routes/assets.js";
 
 const rawPort = process.env["PORT"];
 
@@ -56,4 +57,9 @@ app.listen(port, async (err) => {
   logger.info({ port }, "Server listening");
 
   await initStripe();
+
+  // Retry AI tagging for any assets that failed on previous runs
+  retryAiTaggingForFailed().catch((err) => {
+    logger.warn({ err }, "Background AI tag retry failed (non-fatal)");
+  });
 });

@@ -8,6 +8,7 @@ import {
   CreateCollectionBody,
 } from "@workspace/api-zod";
 import { eq, and, or, sql } from "drizzle-orm";
+import { ObjectStorageService } from "../lib/objectStorage";
 
 const router: IRouter = Router();
 
@@ -373,24 +374,31 @@ async function scheduleAiTagging(assetId: string, userId: string, objectPath: st
   try {
     const { openai } = await import("@workspace/integrations-openai-ai-server");
 
-    const imageUrl = `http://localhost:${process.env.PORT ?? 8080}/api/storage${objectPath}`;
+    // Download image from object storage and encode as base64 so OpenAI can see it
+    const storage = new ObjectStorageService();
+    const file = await storage.getObjectEntityFile(objectPath);
+    const [imageBuffer] = await file.download();
+    const [metadata] = await file.getMetadata();
+    const contentType = (metadata.contentType as string) || "image/jpeg";
+    const base64 = imageBuffer.toString("base64");
+    const dataUrl = `data:${contentType};base64,${base64}`;
 
     const response = await openai.chat.completions.create({
-      model: "gpt-5.2",
-      max_completion_tokens: 512,
+      model: "gpt-4o-mini",
+      max_tokens: 512,
       messages: [
         {
           role: "user",
           content: [
             {
               type: "text",
-              text: `Analyze this image and return a JSON array of descriptive tags. 
+              text: `Analyze this image and return a JSON array of descriptive tags.
 Tags should include: subjects, colors, mood, style, objects, setting, and any other relevant descriptors.
 Return ONLY a JSON array of strings, no other text. Example: ["sunset","orange","beach","peaceful","nature"]`,
             },
             {
               type: "image_url",
-              image_url: { url: imageUrl },
+              image_url: { url: dataUrl, detail: "low" },
             },
           ],
         },
@@ -420,4 +428,17 @@ Return ONLY a JSON array of strings, no other text. Example: ["sunset","orange",
   }
 }
 
+async function retryAiTaggingForFailed() {
+  const failed = await db
+    .select()
+    .from(assetsTable)
+    .where(eq(assetsTable.aiTagsStatus, "failed"))
+    .limit(10);
+
+  for (const asset of failed) {
+    scheduleAiTagging(asset.id, asset.userId, asset.objectPath).catch(() => {});
+  }
+}
+
+export { retryAiTaggingForFailed };
 export default router;
