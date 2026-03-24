@@ -424,33 +424,41 @@ Return ONLY a JSON array of strings, no other text. Example: ["sunset","orange",
       .set({ aiTags: tags, aiTagsStatus: "done" })
       .where(eq(assetsTable.id, assetId));
 
-    db.insert(aiUsageLogsTable).values({
-      id: randomUUID(),
-      userId,
-      assetId,
-      model: "gpt-4o-mini",
-      operation: "image_tagging",
-      inputTokens,
-      outputTokens,
-      estimatedCostUsdCents: costCents,
-      status: "success",
-    }).catch(() => {});
+    try {
+      await db.insert(aiUsageLogsTable).values({
+        id: randomUUID(),
+        userId,
+        assetId,
+        model: "gpt-4o-mini",
+        operation: "image_tagging",
+        inputTokens,
+        outputTokens,
+        estimatedCostUsdCents: costCents,
+        status: "success",
+      });
+    } catch (logErr) {
+      console.error("[ai-usage] Failed to write success log:", logErr);
+    }
   } catch (err) {
     await db.update(assetsTable)
       .set({ aiTagsStatus: "failed" })
       .where(eq(assetsTable.id, assetId));
 
-    db.insert(aiUsageLogsTable).values({
-      id: randomUUID(),
-      userId,
-      assetId,
-      model: "gpt-4o-mini",
-      operation: "image_tagging",
-      inputTokens: 0,
-      outputTokens: 0,
-      estimatedCostUsdCents: 0,
-      status: "failed",
-    }).catch(() => {});
+    try {
+      await db.insert(aiUsageLogsTable).values({
+        id: randomUUID(),
+        userId,
+        assetId,
+        model: "gpt-4o-mini",
+        operation: "image_tagging",
+        inputTokens: 0,
+        outputTokens: 0,
+        estimatedCostUsdCents: 0,
+        status: "failed",
+      });
+    } catch (logErr) {
+      console.error("[ai-usage] Failed to write failure log:", logErr);
+    }
 
     throw err;
   }
