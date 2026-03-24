@@ -1,6 +1,6 @@
 import { Router, type IRouter, type Request, type Response } from "express";
 import { randomUUID } from "crypto";
-import { db, assetsTable, collectionsTable } from "@workspace/db";
+import { db, assetsTable, collectionsTable, aiUsageLogsTable } from "@workspace/db";
 import {
   CreateAssetBody,
   UpdateAssetBody,
@@ -404,6 +404,12 @@ Return ONLY a JSON array of strings, no other text. Example: ["sunset","orange",
       ],
     });
 
+    const inputTokens = response.usage?.prompt_tokens ?? 0;
+    const outputTokens = response.usage?.completion_tokens ?? 0;
+    const costCents = Math.round(
+      (inputTokens * 0.15 + outputTokens * 0.60) / 1_000_000 * 100
+    );
+
     const content = response.choices[0]?.message?.content ?? "[]";
     let tags: string[] = [];
     try {
@@ -414,15 +420,39 @@ Return ONLY a JSON array of strings, no other text. Example: ["sunset","orange",
       tags = [];
     }
 
-    await db
-      .update(assetsTable)
-      .set({ aiTags: tags, aiTagsStatus: "done" })
-      .where(eq(assetsTable.id, assetId));
+    await Promise.all([
+      db.update(assetsTable)
+        .set({ aiTags: tags, aiTagsStatus: "done" })
+        .where(eq(assetsTable.id, assetId)),
+      db.insert(aiUsageLogsTable).values({
+        id: randomUUID(),
+        userId,
+        assetId,
+        model: "gpt-4o-mini",
+        operation: "image_tagging",
+        inputTokens,
+        outputTokens,
+        estimatedCostUsdCents: costCents,
+        status: "success",
+      }),
+    ]);
   } catch (err) {
-    await db
-      .update(assetsTable)
+    await db.update(assetsTable)
       .set({ aiTagsStatus: "failed" })
       .where(eq(assetsTable.id, assetId));
+
+    db.insert(aiUsageLogsTable).values({
+      id: randomUUID(),
+      userId,
+      assetId,
+      model: "gpt-4o-mini",
+      operation: "image_tagging",
+      inputTokens: 0,
+      outputTokens: 0,
+      estimatedCostUsdCents: 0,
+      status: "failed",
+    }).catch(() => {});
+
     throw err;
   }
 }

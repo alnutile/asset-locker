@@ -5,6 +5,7 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 import AuthBoundary from "@/components/AuthBoundary";
 import BillingBoundary from "@/components/BillingBoundary";
 import Board from "@/pages/Board";
+import Admin from "@/pages/Admin";
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -18,6 +19,11 @@ const queryClient = new QueryClient({
 function Router() {
   return (
     <Switch>
+      <Route path="/admin">
+        <AuthBoundary>
+          <Admin />
+        </AuthBoundary>
+      </Route>
       <Route path="/">
         <AuthBoundary>
           <BillingBoundary>
