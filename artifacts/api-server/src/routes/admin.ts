@@ -20,6 +20,43 @@ function isAdmin(userId: string): boolean {
   return adminIds.includes(userId);
 }
 
+interface SummaryRow {
+  total_calls: number;
+  total_input_tokens: number;
+  total_output_tokens: number;
+  total_tokens: number;
+  total_cost_usd_cents: number;
+}
+
+interface PerUserRow {
+  user_id: string;
+  user_name: string | null;
+  user_email: string | null;
+  call_count: number;
+  input_tokens: number;
+  output_tokens: number;
+  total_tokens: number;
+  total_cost_usd_cents: number;
+  success_count: number;
+  failed_count: number;
+  last_call_at: string | null;
+}
+
+interface RecentLogRow {
+  id: string;
+  user_id: string;
+  user_name: string | null;
+  asset_id: string | null;
+  asset_filename: string | null;
+  model: string;
+  operation: string;
+  input_tokens: number;
+  output_tokens: number;
+  estimated_cost_usd_cents: number;
+  status: string;
+  created_at: string;
+}
+
 router.get("/admin/usage", async (req: Request, res: Response) => {
   if (!requireAuth(req, res)) return;
   const userId = req.user!.id;
@@ -30,7 +67,7 @@ router.get("/admin/usage", async (req: Request, res: Response) => {
   }
 
   try {
-    const summaryResult = await db.execute(sql`
+    const summaryResult = await db.execute<SummaryRow>(sql`
       SELECT
         COUNT(*)::int                              AS total_calls,
         COALESCE(SUM(input_tokens), 0)::int        AS total_input_tokens,
@@ -40,7 +77,7 @@ router.get("/admin/usage", async (req: Request, res: Response) => {
       FROM ai_usage_logs
     `);
 
-    const perUserResult = await db.execute(sql`
+    const perUserResult = await db.execute<PerUserRow>(sql`
       SELECT
         l.user_id,
         u.name                                      AS user_name,
@@ -59,7 +96,7 @@ router.get("/admin/usage", async (req: Request, res: Response) => {
       ORDER BY total_cost_usd_cents DESC
     `);
 
-    const recentLogsResult = await db.execute(sql`
+    const recentLogsResult = await db.execute<RecentLogRow>(sql`
       SELECT
         l.id,
         l.user_id,
@@ -80,7 +117,7 @@ router.get("/admin/usage", async (req: Request, res: Response) => {
       LIMIT 50
     `);
 
-    const summary = summaryResult.rows[0] as any;
+    const summary = summaryResult.rows[0];
 
     res.json({
       summary: {
@@ -91,7 +128,7 @@ router.get("/admin/usage", async (req: Request, res: Response) => {
         totalCostUsdCents: summary?.total_cost_usd_cents ?? 0,
         totalCostUsd: ((summary?.total_cost_usd_cents ?? 0) / 100).toFixed(6),
       },
-      perUser: (perUserResult.rows as any[]).map((row) => ({
+      perUser: perUserResult.rows.map((row) => ({
         userId: row.user_id,
         userName: row.user_name,
         userEmail: row.user_email,
@@ -105,7 +142,7 @@ router.get("/admin/usage", async (req: Request, res: Response) => {
         failedCount: row.failed_count,
         lastCallAt: row.last_call_at,
       })),
-      recentLogs: (recentLogsResult.rows as any[]).map((row) => ({
+      recentLogs: recentLogsResult.rows.map((row) => ({
         id: row.id,
         userId: row.user_id,
         userName: row.user_name,

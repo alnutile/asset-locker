@@ -420,22 +420,21 @@ Return ONLY a JSON array of strings, no other text. Example: ["sunset","orange",
       tags = [];
     }
 
-    await Promise.all([
-      db.update(assetsTable)
-        .set({ aiTags: tags, aiTagsStatus: "done" })
-        .where(eq(assetsTable.id, assetId)),
-      db.insert(aiUsageLogsTable).values({
-        id: randomUUID(),
-        userId,
-        assetId,
-        model: "gpt-4o-mini",
-        operation: "image_tagging",
-        inputTokens,
-        outputTokens,
-        estimatedCostUsdCents: costCents,
-        status: "success",
-      }),
-    ]);
+    await db.update(assetsTable)
+      .set({ aiTags: tags, aiTagsStatus: "done" })
+      .where(eq(assetsTable.id, assetId));
+
+    db.insert(aiUsageLogsTable).values({
+      id: randomUUID(),
+      userId,
+      assetId,
+      model: "gpt-4o-mini",
+      operation: "image_tagging",
+      inputTokens,
+      outputTokens,
+      estimatedCostUsdCents: costCents,
+      status: "success",
+    }).catch(() => {});
   } catch (err) {
     await db.update(assetsTable)
       .set({ aiTagsStatus: "failed" })

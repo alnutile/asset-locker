@@ -1,21 +1,27 @@
 import { useState } from "react";
+import { useLocation } from "wouter";
 import Sidebar from "@/components/Sidebar";
 import { useListAssets, useGetCurrentAuthUser } from "@workspace/api-client-react";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
-import { Search, Upload, LogOut, Image as ImageIcon } from "lucide-react";
+import { Search, Upload, LogOut, Image as ImageIcon, BarChart3 } from "lucide-react";
 import { Dialog, DialogContent, DialogTitle, DialogHeader } from "@/components/ui/dialog";
 import Uploader from "@/components/Uploader";
 import AssetCard from "@/components/AssetCard";
 import AssetDetailModal from "@/components/AssetDetailModal";
 import { type Asset } from "@workspace/api-client-react/src/generated/api.schemas";
 
+const ADMIN_IDS = (import.meta.env.VITE_ADMIN_USER_IDS ?? "")
+  .split(",")
+  .map((s: string) => s.trim())
+  .filter(Boolean);
+
 export default function Board() {
   const { data: authData } = useGetCurrentAuthUser();
+  const [, setLocation] = useLocation();
   const [activeCollectionId, setActiveCollectionId] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState("");
   
-  // Debounce search slightly in a real app, keeping simple here for reactivity
   const { data: assetsData, isLoading } = useListAssets({ 
     query: {
       queryKey: ['/api/assets', activeCollectionId, searchQuery]
@@ -25,13 +31,16 @@ export default function Board() {
         ...(activeCollectionId ? { collectionId: activeCollectionId } : {}),
         ...(searchQuery ? { search: searchQuery } : {})
       }
-    } as any // type hack to pass query params down if generated client uses them
+    } as any
   });
 
   const assets = assetsData?.assets || [];
 
   const [isUploadOpen, setIsUploadOpen] = useState(false);
   const [selectedAsset, setSelectedAsset] = useState<Asset | null>(null);
+
+  const currentUserId = String(authData?.user?.id ?? "");
+  const isAdmin = ADMIN_IDS.length > 0 && ADMIN_IDS.includes(currentUserId);
 
   const handleLogout = () => {
     window.location.href = "/api/logout";
@@ -63,6 +72,18 @@ export default function Board() {
               Upload Assets
             </Button>
             
+            {isAdmin && (
+              <Button
+                variant="ghost"
+                size="icon"
+                onClick={() => setLocation("/admin")}
+                className="rounded-full text-muted-foreground hover:text-white"
+                title="Usage Dashboard"
+              >
+                <BarChart3 className="w-4 h-4" />
+              </Button>
+            )}
+
             <div className="w-px h-6 bg-border mx-2" />
             
             <div className="flex items-center gap-3">
