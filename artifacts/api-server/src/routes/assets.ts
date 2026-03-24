@@ -80,14 +80,13 @@ router.get("/assets", async (req: Request, res: Response) => {
     if (search && search.trim()) {
       const lower = search.toLowerCase();
       assets = assets.filter((a) => {
-        const inFilename = a.filename.toLowerCase().includes(lower);
         const inAiTags = (a.aiTags as string[]).some((t) =>
           t.toLowerCase().includes(lower)
         );
         const inUserTags = (a.userTags as string[]).some((t) =>
           t.toLowerCase().includes(lower)
         );
-        return inFilename || inAiTags || inUserTags;
+        return inAiTags || inUserTags;
       });
     }
 

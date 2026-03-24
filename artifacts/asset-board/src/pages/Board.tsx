@@ -50,7 +50,7 @@ export default function Board() {
           <div className="flex-1 max-w-xl relative">
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
             <Input 
-              placeholder="Search by tags, AI content, or filename..." 
+              placeholder="Search by tags..." 
               className="pl-9 bg-background/50 border-white/5 w-full rounded-full"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
