@@ -34,3 +34,5 @@ channel = "stable-25_05"
 [userenv.shared]
 ADMIN_USER_IDS = "39652983"
 VITE_ADMIN_USER_IDS = "39652983"
+VITE_STRIPE_PRICE_ID = "price_1TEy75DtrQsiGw9v7f4qBdrX"
+PRODUCTION_DOMAIN = "myassets.locker"

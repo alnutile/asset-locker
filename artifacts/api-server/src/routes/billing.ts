@@ -171,7 +171,11 @@ router.post("/billing/checkout", async (req: Request, res: Response) => {
     const { eq } = await import("drizzle-orm");
     const [user] = await dbConn.select().from(usersTable).where(eq(usersTable.id, userId));
 
-    const origin = `https://${process.env.REPLIT_DOMAINS?.split(",")[0]}`;
+    const isProduction = process.env.REPLIT_DEPLOYMENT === "1";
+    const productionDomain = process.env.PRODUCTION_DOMAIN;
+    const origin = isProduction && productionDomain
+      ? `https://${productionDomain}`
+      : `https://${process.env.REPLIT_DOMAINS?.split(",")[0]}`;
     const successUrl = `${origin}/?checkout=success`;
     const cancelUrl = `${origin}/?checkout=cancelled`;
 
@@ -223,7 +227,11 @@ router.post("/billing/portal", async (req: Request, res: Response) => {
     const { getUncachableStripeClient } = await import("../stripeClient.js");
     const stripe = await getUncachableStripeClient();
 
-    const origin = `https://${process.env.REPLIT_DOMAINS?.split(",")[0]}`;
+    const isProduction = process.env.REPLIT_DEPLOYMENT === "1";
+    const productionDomain = process.env.PRODUCTION_DOMAIN;
+    const origin = isProduction && productionDomain
+      ? `https://${productionDomain}`
+      : `https://${process.env.REPLIT_DOMAINS?.split(",")[0]}`;
     const session = await stripe.billingPortal.sessions.create({
       customer: customerId,
       return_url: origin,

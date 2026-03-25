@@ -32,7 +32,11 @@ async function initStripe() {
     const { getStripeSync } = await import("./stripeClient.js");
     const stripeSync = await getStripeSync();
 
-    const webhookBaseUrl = `https://${process.env.REPLIT_DOMAINS?.split(",")[0]}`;
+    const isProduction = process.env.REPLIT_DEPLOYMENT === "1";
+    const productionDomain = process.env.PRODUCTION_DOMAIN;
+    const webhookBaseUrl = isProduction && productionDomain
+      ? `https://${productionDomain}`
+      : `https://${process.env.REPLIT_DOMAINS?.split(",")[0]}`;
     await stripeSync.findOrCreateManagedWebhook(
       `${webhookBaseUrl}/api/stripe/webhook`
     );
