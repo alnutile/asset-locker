@@ -200,10 +200,53 @@ router.get("/billing/status", async (req: Request, res: Response) => {
 
 router.get("/billing/plans", async (req: Request, res: Response) => {
   res.set("Cache-Control", "no-store");
-  res.json({
-    lifetimePriceId: _lifetimePriceId,
-    monthlyPriceId: _monthlyPriceId,
-  });
+
+  let lifetimePriceId = _lifetimePriceId;
+  let monthlyPriceId = _monthlyPriceId;
+
+  // If in-memory IDs are not yet populated (server still initializing), look them up now
+  if (!lifetimePriceId || !monthlyPriceId) {
+    try {
+      // Try DB first (fast)
+      if (!lifetimePriceId) {
+        const r = await db.execute(sql`
+          SELECT id FROM stripe.prices WHERE metadata->>'app_plan' = 'lifetime' AND active = true LIMIT 1
+        `);
+        if (r.rows?.length) lifetimePriceId = (r.rows[0] as any).id;
+      }
+      if (!monthlyPriceId) {
+        const r = await db.execute(sql`
+          SELECT id FROM stripe.prices WHERE metadata->>'app_plan' = 'monthly' AND active = true LIMIT 1
+        `);
+        if (r.rows?.length) monthlyPriceId = (r.rows[0] as any).id;
+      }
+    } catch {
+      // DB not ready — fall through to Stripe API
+    }
+
+    // Stripe API fallback
+    if (!lifetimePriceId || !monthlyPriceId) {
+      try {
+        const { getUncachableStripeClient } = await import("../stripeClient.js");
+        const stripe = await getUncachableStripeClient();
+        const prices = await stripe.prices.list({ limit: 100, active: true });
+        for (const price of prices.data) {
+          if (!lifetimePriceId && price.metadata?.app_plan === "lifetime") {
+            lifetimePriceId = price.id;
+            setLifetimePriceId(price.id); // warm the cache for next time
+          }
+          if (!monthlyPriceId && price.metadata?.app_plan === "monthly") {
+            monthlyPriceId = price.id;
+            setMonthlyPriceId(price.id);
+          }
+        }
+      } catch {
+        // Stripe API unavailable — return what we have
+      }
+    }
+  }
+
+  res.json({ lifetimePriceId, monthlyPriceId });
 });
 
 router.get("/billing/lifetime-slots", async (req: Request, res: Response) => {

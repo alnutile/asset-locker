@@ -51,6 +51,18 @@ export default function Paywall() {
     window.location.href = "/api/logout";
   };
 
+  const handleManageBilling = async () => {
+    try {
+      const res = await fetch("/api/billing/portal", { method: "POST", credentials: "include" });
+      if (res.ok) {
+        const { url } = await res.json();
+        window.location.href = url;
+      }
+    } catch {
+      // ignore
+    }
+  };
+
   const isLoading = plansLoading || slotsLoading;
   const total = slots?.total ?? 100;
   const sold = slots?.sold ?? 0;
@@ -59,8 +71,11 @@ export default function Paywall() {
 
   return (
     <div className="min-h-screen bg-background relative py-20 px-4">
-      <div className="absolute top-4 right-4 z-10">
-        <Button variant="ghost" onClick={handleLogout}>Sign out</Button>
+      <div className="absolute top-4 right-4 z-10 flex items-center gap-2">
+        <Button variant="ghost" size="sm" onClick={handleManageBilling} className="text-muted-foreground hover:text-white text-xs">
+          Already subscribed?
+        </Button>
+        <Button variant="ghost" size="sm" onClick={handleLogout}>Sign out</Button>
       </div>
 
       <div className="max-w-3xl mx-auto relative z-10">
