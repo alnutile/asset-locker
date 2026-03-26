@@ -323,3 +323,20 @@ export const ListProductsResponse = zod.object({
     }),
   ),
 });
+
+/**
+ * @summary Get lifetime and monthly price IDs
+ */
+export const GetBillingPlansResponse = zod.object({
+  lifetimePriceId: zod.string().nullable(),
+  monthlyPriceId: zod.string().nullable(),
+});
+
+/**
+ * @summary Get lifetime slot availability
+ */
+export const GetLifetimeSlotsResponse = zod.object({
+  sold: zod.number(),
+  total: zod.number(),
+  available: zod.boolean(),
+});

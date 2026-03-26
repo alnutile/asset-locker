@@ -2,6 +2,9 @@ import { runMigrations } from "stripe-replit-sync";
 import app from "./app";
 import { logger } from "./lib/logger";
 import { retryAiTaggingForFailed } from "./routes/assets.js";
+import { setLifetimePriceId, setMonthlyPriceId } from "./routes/billing.js";
+import { sql } from "drizzle-orm";
+import { db } from "@workspace/db";
 
 const rawPort = process.env["PORT"];
 
@@ -17,6 +20,106 @@ if (Number.isNaN(port) || port <= 0) {
   throw new Error(`Invalid PORT value: "${rawPort}"`);
 }
 
+async function ensureMonthlyPrice(stripe: any): Promise<string | null> {
+  try {
+    // Check if we already have a monthly price in the stripe.prices table
+    const existingResult = await db.execute(sql`
+      SELECT pr.id FROM stripe.prices pr
+      WHERE pr.metadata->>'app_plan' = 'monthly'
+      AND pr.active = true
+      LIMIT 1
+    `);
+    if ((existingResult.rows?.length ?? 0) > 0) {
+      const priceId = (existingResult.rows[0] as any).id;
+      logger.info({ priceId }, "Found existing monthly price in DB");
+      return priceId;
+    }
+  } catch {
+    // stripe schema may not be ready yet — fall through to Stripe API
+  }
+
+  // Also check via Stripe API in case the local DB isn't synced yet
+  try {
+    const prices = await stripe.prices.list({ limit: 100, active: true });
+    for (const price of prices.data) {
+      if (price.metadata?.app_plan === "monthly") {
+        logger.info({ priceId: price.id }, "Found existing monthly price via Stripe API");
+        return price.id;
+      }
+    }
+  } catch (err) {
+    logger.warn({ err }, "Could not list Stripe prices");
+  }
+
+  // Create a new product + price
+  try {
+    const product = await stripe.products.create({
+      name: "Asset Board Monthly",
+      metadata: { app_plan: "monthly" },
+    });
+    const price = await stripe.prices.create({
+      product: product.id,
+      unit_amount: 900,
+      currency: "usd",
+      recurring: { interval: "month" },
+      metadata: { app_plan: "monthly" },
+    });
+    logger.info({ priceId: price.id }, "Created new monthly price");
+    return price.id;
+  } catch (err) {
+    logger.error({ err }, "Failed to create monthly price");
+    return null;
+  }
+}
+
+async function ensureLifetimePrice(stripe: any): Promise<string | null> {
+  try {
+    const existingResult = await db.execute(sql`
+      SELECT pr.id FROM stripe.prices pr
+      WHERE pr.metadata->>'app_plan' = 'lifetime'
+      AND pr.active = true
+      LIMIT 1
+    `);
+    if ((existingResult.rows?.length ?? 0) > 0) {
+      const priceId = (existingResult.rows[0] as any).id;
+      logger.info({ priceId }, "Found existing lifetime price in DB");
+      return priceId;
+    }
+  } catch {
+  }
+
+  try {
+    const prices = await stripe.prices.list({ limit: 100, active: true });
+    for (const price of prices.data) {
+      if (price.metadata?.app_plan === "lifetime") {
+        logger.info({ priceId: price.id }, "Found existing lifetime price via Stripe API");
+        return price.id;
+      }
+    }
+  } catch (err) {
+    logger.warn({ err }, "Could not list Stripe prices for lifetime");
+  }
+
+  // Create a lifetime product + price if it doesn't exist
+  try {
+    const product = await stripe.products.create({
+      name: "Asset Board Lifetime",
+      metadata: { app_plan: "lifetime" },
+    });
+    const price = await stripe.prices.create({
+      product: product.id,
+      unit_amount: 4900,
+      currency: "usd",
+      metadata: { app_plan: "lifetime" },
+    });
+    logger.info({ priceId: price.id }, "Created new lifetime price");
+    return price.id;
+  } catch (err) {
+    logger.error({ err }, "Failed to create lifetime price");
+    return null;
+  }
+}
+
 async function initStripe() {
   const databaseUrl = process.env.DATABASE_URL;
   if (!databaseUrl) {
@@ -29,8 +132,9 @@ async function initStripe() {
     await runMigrations({ databaseUrl });
     logger.info("Stripe schema ready");
 
-    const { getStripeSync } = await import("./stripeClient.js");
+    const { getStripeSync, getUncachableStripeClient } = await import("./stripeClient.js");
     const stripeSync = await getStripeSync();
+    const stripe = await getUncachableStripeClient();
 
     const isProduction = process.env.REPLIT_DEPLOYMENT === "1";
     const productionDomain = process.env.PRODUCTION_DOMAIN;
@@ -47,6 +151,21 @@ async function initStripe() {
     }).catch((err: any) => {
       logger.error({ err }, "Stripe data sync error (non-fatal)");
     });
+
+    // Ensure plan prices exist and store their IDs in memory
+    const [lifetimePriceId, monthlyPriceId] = await Promise.all([
+      ensureLifetimePrice(stripe),
+      ensureMonthlyPrice(stripe),
+    ]);
+
+    if (lifetimePriceId) {
+      setLifetimePriceId(lifetimePriceId);
+      logger.info({ lifetimePriceId }, "Lifetime price ID registered");
+    }
+    if (monthlyPriceId) {
+      setMonthlyPriceId(monthlyPriceId);
+      logger.info({ monthlyPriceId }, "Monthly price ID registered");
+    }
   } catch (error) {
     logger.warn({ err: error }, "Stripe initialization failed — billing features unavailable until Stripe is connected");
   }

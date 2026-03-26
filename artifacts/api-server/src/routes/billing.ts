@@ -11,6 +11,25 @@ import {
 
 const router: IRouter = Router();
 
+let _lifetimePriceId: string | null = null;
+let _monthlyPriceId: string | null = null;
+
+export function setLifetimePriceId(id: string) {
+  _lifetimePriceId = id;
+}
+
+export function setMonthlyPriceId(id: string) {
+  _monthlyPriceId = id;
+}
+
+export function getLifetimePriceId() {
+  return _lifetimePriceId;
+}
+
+export function getMonthlyPriceId() {
+  return _monthlyPriceId;
+}
+
 function requireAuth(req: Request, res: Response): boolean {
   if (!req.isAuthenticated()) {
     res.status(401).json({ error: "Unauthorized" });
@@ -32,6 +51,28 @@ async function getStripeCustomerId(userId: string): Promise<string | null> {
     return (result.rows?.[0] as any)?.id ?? null;
   } catch {
     return null;
+  }
+}
+
+function getLifetimeCap(): number {
+  const envVal = process.env.LIFETIME_SALES_CAP;
+  if (envVal) {
+    const parsed = parseInt(envVal, 10);
+    if (!isNaN(parsed) && parsed > 0) return parsed;
+  }
+  return 100;
+}
+
+async function getLifetimeSoldCount(): Promise<number> {
+  try {
+    const result = await db.execute(sql`
+      SELECT COUNT(*) as count FROM stripe.payment_intents
+      WHERE status = 'succeeded'
+      AND metadata->>'lifetime' = 'true'
+    `);
+    return parseInt((result.rows?.[0] as any)?.count ?? "0", 10);
+  } catch {
+    return 0;
   }
 }
 
@@ -157,6 +198,25 @@ router.get("/billing/status", async (req: Request, res: Response) => {
   }
 });
 
+router.get("/billing/plans", async (req: Request, res: Response) => {
+  res.set("Cache-Control", "no-store");
+  res.json({
+    lifetimePriceId: _lifetimePriceId,
+    monthlyPriceId: _monthlyPriceId,
+  });
+});
+
+router.get("/billing/lifetime-slots", async (req: Request, res: Response) => {
+  res.set("Cache-Control", "no-store");
+  const total = getLifetimeCap();
+  const sold = await getLifetimeSoldCount();
+  res.json({
+    sold,
+    total,
+    available: sold < total,
+  });
+});
+
 router.get("/billing/products", async (req: Request, res: Response) => {
   try {
     const productsResult = await db.execute(sql`
@@ -228,16 +288,46 @@ router.post("/billing/checkout", async (req: Request, res: Response) => {
       sessionParams.customer_email = user.email;
     }
 
+    // Determine if this is a recurring price — check local DB first, then Stripe API as fallback
+    let isRecurring = false;
+    let recurringResolved = false;
+
+    // 1. Try local DB (fast path, may not be populated yet if sync is lagging)
     try {
       const priceResult = await db.execute(sql`
         SELECT type, recurring FROM stripe.prices WHERE id = ${parsed.data.priceId} LIMIT 1
       `);
       const priceRow = priceResult.rows?.[0] as any;
-      if (priceRow?.type === "recurring" || priceRow?.recurring != null) {
-        sessionParams.mode = "subscription";
-        delete sessionParams.payment_intent_data;
+      if (priceRow !== undefined) {
+        isRecurring = priceRow?.type === "recurring" || priceRow?.recurring != null;
+        recurringResolved = true;
       }
     } catch {
+    }
+
+    // 2. If local DB had no row, fall back to Stripe API for authoritative answer
+    if (!recurringResolved) {
+      try {
+        const stripePrice = await stripe.prices.retrieve(parsed.data.priceId);
+        isRecurring = stripePrice.type === "recurring";
+        recurringResolved = true;
+      } catch (err) {
+        req.log.warn({ err, priceId: parsed.data.priceId }, "Could not retrieve price from Stripe API; defaulting to one-time");
+      }
+    }
+
+    if (isRecurring) {
+      sessionParams.mode = "subscription";
+      delete sessionParams.payment_intent_data;
+      delete sessionParams.metadata;
+    } else {
+      // Lifetime purchase — check the cap before creating the session
+      const total = getLifetimeCap();
+      const sold = await getLifetimeSoldCount();
+      if (sold >= total) {
+        res.status(409).json({ error: "sold_out" });
+        return;
+      }
     }
 
     const session = await stripe.checkout.sessions.create(sessionParams);

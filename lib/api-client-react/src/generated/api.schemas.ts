@@ -170,6 +170,19 @@ export interface ProductListResponse {
   products: Product[];
 }
 
+export interface BillingPlansResponse {
+  /** @nullable */
+  lifetimePriceId: string | null;
+  /** @nullable */
+  monthlyPriceId: string | null;
+}
+
+export interface LifetimeSlotsResponse {
+  sold: number;
+  total: number;
+  available: boolean;
+}
+
 /**
  * Opaque session token — Bearer <sid>.
  */

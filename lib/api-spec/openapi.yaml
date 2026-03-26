@@ -544,6 +544,30 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ProductListResponse'
+  /billing/plans:
+    get:
+      tags: [Billing]
+      operationId: getBillingPlans
+      summary: Get lifetime and monthly price IDs
+      responses:
+        '200':
+          description: Price IDs for both plans.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BillingPlansResponse'
+  /billing/lifetime-slots:
+    get:
+      tags: [Billing]
+      operationId: getLifetimeSlots
+      summary: Get lifetime slot availability
+      responses:
+        '200':
+          description: Lifetime slot counts.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LifetimeSlotsResponse'
 
 components:
   parameters:
@@ -819,3 +843,21 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/Product'
+    BillingPlansResponse:
+      type: object
+      required: [lifetimePriceId, monthlyPriceId]
+      properties:
+        lifetimePriceId:
+          type: [string, 'null']
+        monthlyPriceId:
+          type: [string, 'null']
+    LifetimeSlotsResponse:
+      type: object
+      required: [sold, total, available]
+      properties:
+        sold:
+          type: integer
+        total:
+          type: integer
+        available:
+          type: boolean
