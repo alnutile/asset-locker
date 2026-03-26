@@ -44,11 +44,23 @@ async function getStripeCustomerId(userId: string): Promise<string | null> {
   const [user] = await dbConn.select().from(usersTable).where(eq(usersTable.id, userId));
   if (!user?.email) return null;
 
+  // Try sync DB first (fast)
   try {
     const result = await db.execute(sql`
       SELECT id FROM stripe.customers WHERE email = ${user.email} LIMIT 1
     `);
-    return (result.rows?.[0] as any)?.id ?? null;
+    const id = (result.rows?.[0] as any)?.id ?? null;
+    if (id) return id;
+  } catch {
+    // stripe schema not ready — fall through
+  }
+
+  // Fall back to Stripe API directly
+  try {
+    const { getUncachableStripeClient } = await import("../stripeClient.js");
+    const stripe = await getUncachableStripeClient();
+    const customers = await stripe.customers.list({ email: user.email, limit: 1 });
+    return customers.data[0]?.id ?? null;
   } catch {
     return null;
   }
@@ -166,18 +178,33 @@ router.get("/billing/status", async (req: Request, res: Response) => {
           plan = "Lifetime Access";
         }
 
-        // Also check active subscriptions via customer email
+        // Also check via customer email — subscriptions AND payment intents
         if (!hasActive && user?.email) {
           const customers = await stripe.customers.list({ email: user.email, limit: 1 });
           if (customers.data.length > 0) {
+            const customerId = customers.data[0].id;
+
+            // Check active subscriptions
             const subs = await stripe.subscriptions.list({
-              customer: customers.data[0].id,
+              customer: customerId,
               status: "active",
               limit: 1,
             });
             if (subs.data.length > 0) {
               hasActive = true;
               plan = "Subscription";
+            }
+
+            // Check succeeded payment intents (lifetime purchases without userId metadata)
+            if (!hasActive) {
+              const pis = await stripe.paymentIntents.list({
+                customer: customerId,
+                limit: 10,
+              });
+              if (pis.data.some((pi) => pi.status === "succeeded")) {
+                hasActive = true;
+                plan = "Lifetime Access";
+              }
             }
           }
         }
@@ -224,20 +251,63 @@ router.get("/billing/plans", async (req: Request, res: Response) => {
       // DB not ready — fall through to Stripe API
     }
 
-    // Stripe API fallback
+    // Stripe API: find or create prices
     if (!lifetimePriceId || !monthlyPriceId) {
       try {
         const { getUncachableStripeClient } = await import("../stripeClient.js");
         const stripe = await getUncachableStripeClient();
+
+        // Search existing prices first
         const prices = await stripe.prices.list({ limit: 100, active: true });
         for (const price of prices.data) {
           if (!lifetimePriceId && price.metadata?.app_plan === "lifetime") {
             lifetimePriceId = price.id;
-            setLifetimePriceId(price.id); // warm the cache for next time
+            setLifetimePriceId(price.id);
           }
           if (!monthlyPriceId && price.metadata?.app_plan === "monthly") {
             monthlyPriceId = price.id;
             setMonthlyPriceId(price.id);
+          }
+        }
+
+        // Create lifetime price if still missing
+        if (!lifetimePriceId) {
+          try {
+            const product = await stripe.products.create({
+              name: "Asset Board Lifetime",
+              metadata: { app_plan: "lifetime" },
+            });
+            const price = await stripe.prices.create({
+              product: product.id,
+              unit_amount: 4900,
+              currency: "usd",
+              metadata: { app_plan: "lifetime" },
+            });
+            lifetimePriceId = price.id;
+            setLifetimePriceId(price.id);
+          } catch (createErr) {
+            req.log.error({ err: createErr }, "Failed to create lifetime price");
+          }
+        }
+
+        // Create monthly price if still missing
+        if (!monthlyPriceId) {
+          try {
+            const product = await stripe.products.create({
+              name: "Asset Board Monthly",
+              metadata: { app_plan: "monthly" },
+            });
+            const price = await stripe.prices.create({
+              product: product.id,
+              unit_amount: 900,
+              currency: "usd",
+              recurring: { interval: "month" },
+              metadata: { app_plan: "monthly" },
+            });
+            monthlyPriceId = price.id;
+            setMonthlyPriceId(price.id);
+          } catch (createErr) {
+            req.log.error({ err: createErr }, "Failed to create monthly price");
           }
         }
       } catch {

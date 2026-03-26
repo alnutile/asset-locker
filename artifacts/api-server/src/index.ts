@@ -127,15 +127,29 @@ async function initStripe() {
     return;
   }
 
+  // Step 1: Stripe DB schema (non-fatal if it fails)
   try {
     logger.info("Initializing Stripe schema...");
     await runMigrations({ databaseUrl });
     logger.info("Stripe schema ready");
+  } catch (err) {
+    logger.warn({ err }, "Stripe schema migration failed (non-fatal)");
+  }
 
-    const { getStripeSync, getUncachableStripeClient } = await import("./stripeClient.js");
+  // Step 2: Get Stripe client (required for everything below)
+  let stripe: any;
+  try {
+    const { getUncachableStripeClient } = await import("./stripeClient.js");
+    stripe = await getUncachableStripeClient();
+  } catch (err) {
+    logger.warn({ err }, "Could not connect to Stripe — billing features unavailable");
+    return;
+  }
+
+  // Step 3: Webhook setup (non-fatal)
+  try {
+    const { getStripeSync } = await import("./stripeClient.js");
     const stripeSync = await getStripeSync();
-    const stripe = await getUncachableStripeClient();
-
     const isProduction = process.env.REPLIT_DEPLOYMENT === "1";
     const productionDomain = process.env.PRODUCTION_DOMAIN;
     const webhookBaseUrl = isProduction && productionDomain
@@ -151,8 +165,12 @@ async function initStripe() {
     }).catch((err: any) => {
       logger.error({ err }, "Stripe data sync error (non-fatal)");
     });
+  } catch (err) {
+    logger.warn({ err }, "Stripe webhook setup failed (non-fatal) — continuing");
+  }
 
-    // Ensure plan prices exist and store their IDs in memory
+  // Step 4: Ensure plan prices exist (critical — always runs regardless of webhook status)
+  try {
     const [lifetimePriceId, monthlyPriceId] = await Promise.all([
       ensureLifetimePrice(stripe),
       ensureMonthlyPrice(stripe),
@@ -166,8 +184,8 @@ async function initStripe() {
       setMonthlyPriceId(monthlyPriceId);
       logger.info({ monthlyPriceId }, "Monthly price ID registered");
     }
-  } catch (error) {
-    logger.warn({ err: error }, "Stripe initialization failed — billing features unavailable until Stripe is connected");
+  } catch (err) {
+    logger.warn({ err }, "Failed to initialize plan prices (non-fatal)");
   }
 }
 
