@@ -109,6 +109,42 @@ router.get("/billing/status", async (req: Request, res: Response) => {
       }
     }
 
+    // 4. Direct Stripe API fallback — used when DB sync tables are unavailable (e.g. fresh production deploy)
+    if (!hasActive) {
+      try {
+        const { getUncachableStripeClient } = await import("../stripeClient.js");
+        const stripe = await getUncachableStripeClient();
+
+        // Search payment intents by userId metadata
+        const piSearch = await stripe.paymentIntents.search({
+          query: `metadata['userId']:'${userId}' AND status:'succeeded'`,
+          limit: 1,
+        });
+        if (piSearch.data.length > 0) {
+          hasActive = true;
+          plan = "Lifetime Access";
+        }
+
+        // Also check active subscriptions via customer email
+        if (!hasActive && user?.email) {
+          const customers = await stripe.customers.list({ email: user.email, limit: 1 });
+          if (customers.data.length > 0) {
+            const subs = await stripe.subscriptions.list({
+              customer: customers.data[0].id,
+              status: "active",
+              limit: 1,
+            });
+            if (subs.data.length > 0) {
+              hasActive = true;
+              plan = "Subscription";
+            }
+          }
+        }
+      } catch (stripeErr) {
+        req.log.warn({ err: stripeErr }, "Direct Stripe API fallback failed");
+      }
+    }
+
     res.json(GetBillingStatusResponse.parse({
       hasActiveSubscription: hasActive,
       plan: plan ?? null,
