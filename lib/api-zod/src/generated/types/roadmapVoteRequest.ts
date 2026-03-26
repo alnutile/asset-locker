@@ -8,6 +8,5 @@
 import type { RoadmapVoteRequestVote } from "./roadmapVoteRequestVote";
 
 export interface RoadmapVoteRequest {
-  /** @nullable */
   vote: RoadmapVoteRequestVote;
 }

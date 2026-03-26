@@ -6,9 +6,6 @@
  * OpenAPI spec version: 0.1.0
  */
 
-/**
- * @nullable
- */
 export type RoadmapItemMyVote =
   | (typeof RoadmapItemMyVote)[keyof typeof RoadmapItemMyVote]
   | null;
@@ -16,5 +13,4 @@ export type RoadmapItemMyVote =
 export const RoadmapItemMyVote = {
   up: "up",
   down: "down",
-  null: "null",
 } as const;

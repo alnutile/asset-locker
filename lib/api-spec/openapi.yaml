@@ -1027,8 +1027,9 @@ components:
         voteDown:
           type: integer
         myVote:
-          type: [string, 'null']
-          enum: [up, down, 'null']
+          type: string
+          nullable: true
+          enum: [up, down]
         createdAt:
           type: string
           format: date-time
@@ -1075,5 +1076,6 @@ components:
       required: [vote]
       properties:
         vote:
-          type: [string, 'null']
-          enum: [up, down, 'null']
+          type: string
+          nullable: true
+          enum: [up, down]

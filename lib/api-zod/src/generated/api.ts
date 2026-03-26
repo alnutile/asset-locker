@@ -354,7 +354,7 @@ export const ListRoadmapItemsResponse = zod.object({
       displayOrder: zod.number(),
       voteUp: zod.number(),
       voteDown: zod.number(),
-      myVote: zod.enum(["up", "down", "null"]).nullish(),
+      myVote: zod.enum(["up", "down"]).nullish(),
       createdAt: zod.date(),
       updatedAt: zod.date(),
     }),
@@ -394,7 +394,7 @@ export const UpdateRoadmapItemResponse = zod.object({
   displayOrder: zod.number(),
   voteUp: zod.number(),
   voteDown: zod.number(),
-  myVote: zod.enum(["up", "down", "null"]).nullish(),
+  myVote: zod.enum(["up", "down"]).nullish(),
   createdAt: zod.date(),
   updatedAt: zod.date(),
 });
@@ -414,7 +414,7 @@ export const VoteOnRoadmapItemParams = zod.object({
 });
 
 export const VoteOnRoadmapItemBody = zod.object({
-  vote: zod.enum(["up", "down", "null"]).nullable(),
+  vote: zod.enum(["up", "down"]).nullable(),
 });
 
 export const VoteOnRoadmapItemResponse = zod.object({
@@ -425,7 +425,7 @@ export const VoteOnRoadmapItemResponse = zod.object({
   displayOrder: zod.number(),
   voteUp: zod.number(),
   voteDown: zod.number(),
-  myVote: zod.enum(["up", "down", "null"]).nullish(),
+  myVote: zod.enum(["up", "down"]).nullish(),
   createdAt: zod.date(),
   updatedAt: zod.date(),
 });

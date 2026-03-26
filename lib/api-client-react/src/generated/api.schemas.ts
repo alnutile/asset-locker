@@ -192,9 +192,6 @@ export const RoadmapItemStatus = {
   idea: "idea",
 } as const;
 
-/**
- * @nullable
- */
 export type RoadmapItemMyVote =
   | (typeof RoadmapItemMyVote)[keyof typeof RoadmapItemMyVote]
   | null;
@@ -202,7 +199,6 @@ export type RoadmapItemMyVote =
 export const RoadmapItemMyVote = {
   up: "up",
   down: "down",
-  null: "null",
 } as const;
 
 export interface RoadmapItem {
@@ -214,7 +210,6 @@ export interface RoadmapItem {
   displayOrder: number;
   voteUp: number;
   voteDown: number;
-  /** @nullable */
   myVote?: RoadmapItemMyVote;
   createdAt: string;
   updatedAt: string;
@@ -260,9 +255,6 @@ export interface UpdateRoadmapItemRequest {
   displayOrder?: number;
 }
 
-/**
- * @nullable
- */
 export type RoadmapVoteRequestVote =
   | (typeof RoadmapVoteRequestVote)[keyof typeof RoadmapVoteRequestVote]
   | null;
@@ -270,11 +262,9 @@ export type RoadmapVoteRequestVote =
 export const RoadmapVoteRequestVote = {
   up: "up",
   down: "down",
-  null: "null",
 } as const;
 
 export interface RoadmapVoteRequest {
-  /** @nullable */
   vote: RoadmapVoteRequestVote;
 }
 

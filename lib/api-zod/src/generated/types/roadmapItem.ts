@@ -17,7 +17,6 @@ export interface RoadmapItem {
   displayOrder: number;
   voteUp: number;
   voteDown: number;
-  /** @nullable */
   myVote?: RoadmapItemMyVote;
   createdAt: Date;
   updatedAt: Date;

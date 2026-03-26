@@ -30,19 +30,8 @@ function requireAdmin(req: Request, res: Response): boolean {
   return true;
 }
 
-async function getItemWithVotes(id: string, userId: string | null) {
-  const result = await db.execute<{
-    id: string;
-    title: string;
-    description: string | null;
-    status: string;
-    display_order: number;
-    created_at: Date;
-    updated_at: Date;
-    vote_up: string;
-    vote_down: string;
-    my_vote: string | null;
-  }>(sql`
+async function getItemWithVotes(id: string, userId: string | null): Promise<ItemRow | null> {
+  const result = await db.execute<ItemRow>(sql`
     SELECT
       ri.id,
       ri.title,
@@ -62,7 +51,33 @@ async function getItemWithVotes(id: string, userId: string | null) {
   return result.rows[0] ?? null;
 }
 
-function formatItem(row: any) {
+interface ItemRow {
+  id: string;
+  title: string;
+  description: string | null;
+  status: string;
+  display_order: number;
+  created_at: Date;
+  updated_at: Date;
+  vote_up: string;
+  vote_down: string;
+  my_vote: string | null;
+}
+
+interface FormattedItem {
+  id: string;
+  title: string;
+  description: string | null;
+  status: string;
+  displayOrder: number;
+  voteUp: number;
+  voteDown: number;
+  myVote: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+function formatItem(row: ItemRow): FormattedItem {
   return {
     id: row.id,
     title: row.title,
@@ -81,18 +96,7 @@ router.get("/roadmap", async (req: Request, res: Response) => {
   const userId = req.isAuthenticated() ? req.user!.id : null;
 
   try {
-    const result = await db.execute<{
-      id: string;
-      title: string;
-      description: string | null;
-      status: string;
-      display_order: number;
-      created_at: Date;
-      updated_at: Date;
-      vote_up: string;
-      vote_down: string;
-      my_vote: string | null;
-    }>(sql`
+    const result = await db.execute<ItemRow>(sql`
       SELECT
         ri.id,
         ri.title,
@@ -145,6 +149,10 @@ router.post("/roadmap", async (req: Request, res: Response) => {
     });
 
     const row = await getItemWithVotes(id, req.user!.id);
+    if (!row) {
+      res.status(500).json({ error: "Failed to retrieve created item" });
+      return;
+    }
     res.status(201).json(formatItem(row));
   } catch (error) {
     req.log.error({ err: error }, "Error creating roadmap item");
@@ -157,6 +165,10 @@ router.patch("/roadmap/:id", async (req: Request, res: Response) => {
   const { id } = req.params;
 
   const { title, description, status, displayOrder } = req.body;
+  if (title !== undefined && (!title || !String(title).trim())) {
+    res.status(400).json({ error: "title must not be empty" });
+    return;
+  }
   const validStatuses = ["in_progress", "planned", "idea"];
   if (status !== undefined && !validStatuses.includes(status)) {
     res.status(400).json({ error: "Invalid status" });
@@ -186,6 +198,10 @@ router.patch("/roadmap/:id", async (req: Request, res: Response) => {
       .where(eq(roadmapItemsTable.id, id));
 
     const row = await getItemWithVotes(id, req.user!.id);
+    if (!row) {
+      res.status(500).json({ error: "Failed to retrieve updated item" });
+      return;
+    }
     res.json(formatItem(row));
   } catch (error) {
     req.log.error({ err: error }, "Error updating roadmap item");
@@ -268,6 +284,10 @@ router.post("/roadmap/:id/vote", async (req: Request, res: Response) => {
     }
 
     const row = await getItemWithVotes(id, userId);
+    if (!row) {
+      res.status(500).json({ error: "Failed to retrieve item after vote" });
+      return;
+    }
     res.json(formatItem(row));
   } catch (error) {
     req.log.error({ err: error }, "Error voting on roadmap item");
