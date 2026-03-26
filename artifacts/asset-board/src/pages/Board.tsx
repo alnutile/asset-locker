@@ -22,17 +22,17 @@ export default function Board() {
   const [activeCollectionId, setActiveCollectionId] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState("");
   
-  const { data: assetsData, isLoading } = useListAssets({ 
-    query: {
-      queryKey: ['/api/assets', activeCollectionId, searchQuery]
+  const { data: assetsData, isLoading } = useListAssets(
+    {
+      ...(activeCollectionId ? { collectionId: activeCollectionId } : {}),
+      ...(searchQuery ? { search: searchQuery } : {}),
     },
-    request: {
-      query: { 
-        ...(activeCollectionId ? { collectionId: activeCollectionId } : {}),
-        ...(searchQuery ? { search: searchQuery } : {})
-      }
-    } as any
-  });
+    {
+      query: {
+        queryKey: ["/api/assets", activeCollectionId, searchQuery],
+      },
+    }
+  );
 
   const assets = assetsData?.assets || [];
 
