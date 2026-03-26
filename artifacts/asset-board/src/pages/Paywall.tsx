@@ -5,7 +5,7 @@ import {
   useGetLifetimeSlots,
 } from "@workspace/api-client-react";
 import { Button } from "@/components/ui/button";
-import { Loader2, CheckCircle2, AlertCircle } from "lucide-react";
+import { Loader2, CheckCircle2 } from "lucide-react";
 import { motion } from "framer-motion";
 
 const FEATURES = [
@@ -16,8 +16,7 @@ const FEATURES = [
 ];
 
 export default function Paywall() {
-  const [soldOutError, setSoldOutError] = useState(false);
-  const [checkingOut, setCheckingOut] = useState<"lifetime" | "monthly" | null>(null);
+  const [checkingOut, setCheckingOut] = useState(false);
 
   const { mutate: createCheckout } = useCreateCheckoutSession();
 
@@ -26,22 +25,17 @@ export default function Paywall() {
     query: { refetchOnMount: true, staleTime: 0 },
   });
 
-  const handleCheckout = (priceId: string | null | undefined, type: "lifetime" | "monthly") => {
+  const handleCheckout = (priceId: string | null | undefined) => {
     if (!priceId) return;
-    setSoldOutError(false);
-    setCheckingOut(type);
+    setCheckingOut(true);
     createCheckout(
       { data: { priceId } },
       {
         onSuccess: (res) => {
           window.location.href = res.url;
         },
-        onError: (err: any) => {
-          setCheckingOut(null);
-          const body = err?.data ?? {};
-          if (body?.error === "sold_out" || err?.status === 409) {
-            setSoldOutError(true);
-          }
+        onError: () => {
+          setCheckingOut(false);
         },
       }
     );
@@ -88,24 +82,15 @@ export default function Paywall() {
           </p>
         </div>
 
-        {soldOutError && (
-          <div className="flex items-center gap-3 mb-6 p-4 rounded-xl bg-red-500/10 border border-red-500/30 text-red-400">
-            <AlertCircle className="h-5 w-5 shrink-0" />
-            <span>Sorry, all lifetime spots are taken. Please choose the monthly plan.</span>
-          </div>
-        )}
-
         {isLoading ? (
           <div className="flex justify-center py-20">
             <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
           </div>
         ) : (
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-            {/* Lifetime Card */}
+          <div className="max-w-md mx-auto">
             <motion.div
               initial={{ opacity: 0, y: 20 }}
               animate={{ opacity: 1, y: 0 }}
-              transition={{ delay: 0 }}
               className="rounded-3xl border border-primary bg-primary/5 p-8 flex flex-col relative overflow-hidden"
             >
               <div className="absolute top-0 inset-x-0 h-1 bg-gradient-to-r from-primary to-blue-400" />
@@ -148,10 +133,10 @@ export default function Paywall() {
               <Button
                 size="lg"
                 className="w-full text-base h-12"
-                onClick={() => handleCheckout(plans?.lifetimePriceId, "lifetime")}
-                disabled={isSoldOut || checkingOut !== null || !plans?.lifetimePriceId}
+                onClick={() => handleCheckout(plans?.lifetimePriceId)}
+                disabled={isSoldOut || checkingOut || !plans?.lifetimePriceId}
               >
-                {checkingOut === "lifetime"
+                {checkingOut
                   ? <Loader2 className="h-5 w-5 animate-spin" />
                   : isSoldOut
                     ? "Sold Out"
@@ -159,53 +144,6 @@ export default function Paywall() {
               </Button>
 
               {!plans?.lifetimePriceId && !isLoading && (
-                <p className="text-center text-xs text-red-400 mt-3">
-                  Pricing not configured. Please contact support.
-                </p>
-              )}
-            </motion.div>
-
-            {/* Monthly Card */}
-            <motion.div
-              initial={{ opacity: 0, y: 20 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ delay: 0.1 }}
-              className="rounded-3xl border border-border bg-card/30 p-8 flex flex-col relative overflow-hidden"
-            >
-              <div className="flex items-center justify-between mb-2">
-                <h3 className="text-2xl font-display font-semibold text-white">Monthly</h3>
-                <span className="text-xs font-medium bg-muted/40 text-muted-foreground px-3 py-1 rounded-full">Subscription</span>
-              </div>
-
-              <p className="text-muted-foreground mb-6 text-sm">Cancel anytime. Always on the latest version.</p>
-
-              <div className="mb-8">
-                <span className="text-5xl font-bold text-white">$9</span>
-                <span className="text-muted-foreground ml-2">/month</span>
-              </div>
-
-              <ul className="space-y-3 mb-8 flex-1">
-                {FEATURES.map((feature) => (
-                  <li key={feature} className="flex items-center text-gray-300 text-sm">
-                    <CheckCircle2 className="h-4 w-4 text-muted-foreground mr-3 shrink-0" />
-                    {feature}
-                  </li>
-                ))}
-              </ul>
-
-              <Button
-                size="lg"
-                variant="outline"
-                className="w-full text-base h-12"
-                onClick={() => handleCheckout(plans?.monthlyPriceId, "monthly")}
-                disabled={checkingOut !== null || !plans?.monthlyPriceId}
-              >
-                {checkingOut === "monthly"
-                  ? <Loader2 className="h-5 w-5 animate-spin" />
-                  : "Subscribe — $9/month"}
-              </Button>
-
-              {!plans?.monthlyPriceId && !isLoading && (
                 <p className="text-center text-xs text-red-400 mt-3">
                   Pricing not configured. Please contact support.
                 </p>
