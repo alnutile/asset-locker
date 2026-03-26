@@ -569,6 +569,151 @@ paths:
               schema:
                 $ref: '#/components/schemas/LifetimeSlotsResponse'
 
+  /roadmap:
+    get:
+      tags: [Roadmap]
+      operationId: listRoadmapItems
+      summary: List all roadmap items with vote counts
+      responses:
+        '200':
+          description: List of roadmap items.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RoadmapListResponse'
+    post:
+      tags: [Roadmap]
+      operationId: createRoadmapItem
+      summary: Create a roadmap item (admin only)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateRoadmapItemRequest'
+      responses:
+        '201':
+          description: Item created.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RoadmapItem'
+        '401':
+          description: Unauthorized.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '403':
+          description: Forbidden.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+  /roadmap/{id}:
+    patch:
+      tags: [Roadmap]
+      operationId: updateRoadmapItem
+      summary: Update a roadmap item (admin only)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateRoadmapItemRequest'
+      responses:
+        '200':
+          description: Updated item.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RoadmapItem'
+        '401':
+          description: Unauthorized.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '403':
+          description: Forbidden.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '404':
+          description: Not found.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+    delete:
+      tags: [Roadmap]
+      operationId: deleteRoadmapItem
+      summary: Delete a roadmap item (admin only)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '204':
+          description: Deleted.
+        '401':
+          description: Unauthorized.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '403':
+          description: Forbidden.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+  /roadmap/{id}/vote:
+    post:
+      tags: [Roadmap]
+      operationId: voteOnRoadmapItem
+      summary: Vote on a roadmap item (requires auth, not subscription)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RoadmapVoteRequest'
+      responses:
+        '200':
+          description: Vote recorded.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RoadmapItem'
+        '401':
+          description: Unauthorized.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '404':
+          description: Item not found.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+
 components:
   parameters:
     AuthorizationSessionHeader:
@@ -861,3 +1006,74 @@ components:
           type: integer
         available:
           type: boolean
+
+    RoadmapItem:
+      type: object
+      required: [id, title, status, displayOrder, voteUp, voteDown, createdAt, updatedAt]
+      properties:
+        id:
+          type: string
+        title:
+          type: string
+        description:
+          type: [string, 'null']
+        status:
+          type: string
+          enum: [in_progress, planned, idea]
+        displayOrder:
+          type: integer
+        voteUp:
+          type: integer
+        voteDown:
+          type: integer
+        myVote:
+          type: [string, 'null']
+          enum: [up, down, 'null']
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+    RoadmapListResponse:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/RoadmapItem'
+    CreateRoadmapItemRequest:
+      type: object
+      required: [title, status]
+      properties:
+        title:
+          type: string
+          minLength: 1
+        description:
+          type: [string, 'null']
+        status:
+          type: string
+          enum: [in_progress, planned, idea]
+        displayOrder:
+          type: integer
+    UpdateRoadmapItemRequest:
+      type: object
+      properties:
+        title:
+          type: string
+          minLength: 1
+        description:
+          type: [string, 'null']
+        status:
+          type: string
+          enum: [in_progress, planned, idea]
+        displayOrder:
+          type: integer
+    RoadmapVoteRequest:
+      type: object
+      required: [vote]
+      properties:
+        vote:
+          type: [string, 'null']
+          enum: [up, down, 'null']

@@ -183,6 +183,101 @@ export interface LifetimeSlotsResponse {
   available: boolean;
 }
 
+export type RoadmapItemStatus =
+  (typeof RoadmapItemStatus)[keyof typeof RoadmapItemStatus];
+
+export const RoadmapItemStatus = {
+  in_progress: "in_progress",
+  planned: "planned",
+  idea: "idea",
+} as const;
+
+/**
+ * @nullable
+ */
+export type RoadmapItemMyVote =
+  | (typeof RoadmapItemMyVote)[keyof typeof RoadmapItemMyVote]
+  | null;
+
+export const RoadmapItemMyVote = {
+  up: "up",
+  down: "down",
+  null: "null",
+} as const;
+
+export interface RoadmapItem {
+  id: string;
+  title: string;
+  /** @nullable */
+  description?: string | null;
+  status: RoadmapItemStatus;
+  displayOrder: number;
+  voteUp: number;
+  voteDown: number;
+  /** @nullable */
+  myVote?: RoadmapItemMyVote;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface RoadmapListResponse {
+  items: RoadmapItem[];
+}
+
+export type CreateRoadmapItemRequestStatus =
+  (typeof CreateRoadmapItemRequestStatus)[keyof typeof CreateRoadmapItemRequestStatus];
+
+export const CreateRoadmapItemRequestStatus = {
+  in_progress: "in_progress",
+  planned: "planned",
+  idea: "idea",
+} as const;
+
+export interface CreateRoadmapItemRequest {
+  /** @minLength 1 */
+  title: string;
+  /** @nullable */
+  description?: string | null;
+  status: CreateRoadmapItemRequestStatus;
+  displayOrder?: number;
+}
+
+export type UpdateRoadmapItemRequestStatus =
+  (typeof UpdateRoadmapItemRequestStatus)[keyof typeof UpdateRoadmapItemRequestStatus];
+
+export const UpdateRoadmapItemRequestStatus = {
+  in_progress: "in_progress",
+  planned: "planned",
+  idea: "idea",
+} as const;
+
+export interface UpdateRoadmapItemRequest {
+  /** @minLength 1 */
+  title?: string;
+  /** @nullable */
+  description?: string | null;
+  status?: UpdateRoadmapItemRequestStatus;
+  displayOrder?: number;
+}
+
+/**
+ * @nullable
+ */
+export type RoadmapVoteRequestVote =
+  | (typeof RoadmapVoteRequestVote)[keyof typeof RoadmapVoteRequestVote]
+  | null;
+
+export const RoadmapVoteRequestVote = {
+  up: "up",
+  down: "down",
+  null: "null",
+} as const;
+
+export interface RoadmapVoteRequest {
+  /** @nullable */
+  vote: RoadmapVoteRequestVote;
+}
+
 /**
  * Opaque session token — Bearer <sid>.
  */

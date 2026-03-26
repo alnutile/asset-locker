@@ -29,6 +29,7 @@ import type {
   CreateAssetRequest,
   CreateCheckoutRequest,
   CreateCollectionRequest,
+  CreateRoadmapItemRequest,
   ErrorEnvelope,
   HandleBrowserLoginCallbackParams,
   HealthStatus,
@@ -39,7 +40,11 @@ import type {
   MobileTokenExchangeSuccess,
   PortalResponse,
   ProductListResponse,
+  RoadmapItem,
+  RoadmapListResponse,
+  RoadmapVoteRequest,
   UpdateAssetRequest,
+  UpdateRoadmapItemRequest,
   UploadUrlRequest,
   UploadUrlResponse,
 } from "./api.schemas";
@@ -2150,3 +2155,422 @@ export function useGetLifetimeSlots<
 
   return { ...query, queryKey: queryOptions.queryKey };
 }
+
+/**
+ * @summary List all roadmap items with vote counts
+ */
+export const getListRoadmapItemsUrl = () => {
+  return `/api/roadmap`;
+};
+
+export const listRoadmapItems = async (
+  options?: RequestInit,
+): Promise<RoadmapListResponse> => {
+  return customFetch<RoadmapListResponse>(getListRoadmapItemsUrl(), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getListRoadmapItemsQueryKey = () => {
+  return [`/api/roadmap`] as const;
+};
+
+export const getListRoadmapItemsQueryOptions = <
+  TData = Awaited<ReturnType<typeof listRoadmapItems>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof listRoadmapItems>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getListRoadmapItemsQueryKey();
+
+  const queryFn: QueryFunction<
+    Awaited<ReturnType<typeof listRoadmapItems>>
+  > = ({ signal }) => listRoadmapItems({ signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof listRoadmapItems>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type ListRoadmapItemsQueryResult = NonNullable<
+  Awaited<ReturnType<typeof listRoadmapItems>>
+>;
+export type ListRoadmapItemsQueryError = ErrorType<unknown>;
+
+/**
+ * @summary List all roadmap items with vote counts
+ */
+
+export function useListRoadmapItems<
+  TData = Awaited<ReturnType<typeof listRoadmapItems>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof listRoadmapItems>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getListRoadmapItemsQueryOptions(options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * @summary Create a roadmap item (admin only)
+ */
+export const getCreateRoadmapItemUrl = () => {
+  return `/api/roadmap`;
+};
+
+export const createRoadmapItem = async (
+  createRoadmapItemRequest: CreateRoadmapItemRequest,
+  options?: RequestInit,
+): Promise<RoadmapItem> => {
+  return customFetch<RoadmapItem>(getCreateRoadmapItemUrl(), {
+    ...options,
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(createRoadmapItemRequest),
+  });
+};
+
+export const getCreateRoadmapItemMutationOptions = <
+  TError = ErrorType<ErrorEnvelope>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof createRoadmapItem>>,
+    TError,
+    { data: BodyType<CreateRoadmapItemRequest> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof createRoadmapItem>>,
+  TError,
+  { data: BodyType<CreateRoadmapItemRequest> },
+  TContext
+> => {
+  const mutationKey = ["createRoadmapItem"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof createRoadmapItem>>,
+    { data: BodyType<CreateRoadmapItemRequest> }
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return createRoadmapItem(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type CreateRoadmapItemMutationResult = NonNullable<
+  Awaited<ReturnType<typeof createRoadmapItem>>
+>;
+export type CreateRoadmapItemMutationBody = BodyType<CreateRoadmapItemRequest>;
+export type CreateRoadmapItemMutationError = ErrorType<ErrorEnvelope>;
+
+/**
+ * @summary Create a roadmap item (admin only)
+ */
+export const useCreateRoadmapItem = <
+  TError = ErrorType<ErrorEnvelope>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof createRoadmapItem>>,
+    TError,
+    { data: BodyType<CreateRoadmapItemRequest> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof createRoadmapItem>>,
+  TError,
+  { data: BodyType<CreateRoadmapItemRequest> },
+  TContext
+> => {
+  return useMutation(getCreateRoadmapItemMutationOptions(options));
+};
+
+/**
+ * @summary Update a roadmap item (admin only)
+ */
+export const getUpdateRoadmapItemUrl = (id: string) => {
+  return `/api/roadmap/${id}`;
+};
+
+export const updateRoadmapItem = async (
+  id: string,
+  updateRoadmapItemRequest: UpdateRoadmapItemRequest,
+  options?: RequestInit,
+): Promise<RoadmapItem> => {
+  return customFetch<RoadmapItem>(getUpdateRoadmapItemUrl(id), {
+    ...options,
+    method: "PATCH",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(updateRoadmapItemRequest),
+  });
+};
+
+export const getUpdateRoadmapItemMutationOptions = <
+  TError = ErrorType<ErrorEnvelope>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof updateRoadmapItem>>,
+    TError,
+    { id: string; data: BodyType<UpdateRoadmapItemRequest> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof updateRoadmapItem>>,
+  TError,
+  { id: string; data: BodyType<UpdateRoadmapItemRequest> },
+  TContext
+> => {
+  const mutationKey = ["updateRoadmapItem"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof updateRoadmapItem>>,
+    { id: string; data: BodyType<UpdateRoadmapItemRequest> }
+  > = (props) => {
+    const { id, data } = props ?? {};
+
+    return updateRoadmapItem(id, data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type UpdateRoadmapItemMutationResult = NonNullable<
+  Awaited<ReturnType<typeof updateRoadmapItem>>
+>;
+export type UpdateRoadmapItemMutationBody = BodyType<UpdateRoadmapItemRequest>;
+export type UpdateRoadmapItemMutationError = ErrorType<ErrorEnvelope>;
+
+/**
+ * @summary Update a roadmap item (admin only)
+ */
+export const useUpdateRoadmapItem = <
+  TError = ErrorType<ErrorEnvelope>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof updateRoadmapItem>>,
+    TError,
+    { id: string; data: BodyType<UpdateRoadmapItemRequest> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof updateRoadmapItem>>,
+  TError,
+  { id: string; data: BodyType<UpdateRoadmapItemRequest> },
+  TContext
+> => {
+  return useMutation(getUpdateRoadmapItemMutationOptions(options));
+};
+
+/**
+ * @summary Delete a roadmap item (admin only)
+ */
+export const getDeleteRoadmapItemUrl = (id: string) => {
+  return `/api/roadmap/${id}`;
+};
+
+export const deleteRoadmapItem = async (
+  id: string,
+  options?: RequestInit,
+): Promise<void> => {
+  return customFetch<void>(getDeleteRoadmapItemUrl(id), {
+    ...options,
+    method: "DELETE",
+  });
+};
+
+export const getDeleteRoadmapItemMutationOptions = <
+  TError = ErrorType<ErrorEnvelope>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof deleteRoadmapItem>>,
+    TError,
+    { id: string },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof deleteRoadmapItem>>,
+  TError,
+  { id: string },
+  TContext
+> => {
+  const mutationKey = ["deleteRoadmapItem"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof deleteRoadmapItem>>,
+    { id: string }
+  > = (props) => {
+    const { id } = props ?? {};
+
+    return deleteRoadmapItem(id, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type DeleteRoadmapItemMutationResult = NonNullable<
+  Awaited<ReturnType<typeof deleteRoadmapItem>>
+>;
+
+export type DeleteRoadmapItemMutationError = ErrorType<ErrorEnvelope>;
+
+/**
+ * @summary Delete a roadmap item (admin only)
+ */
+export const useDeleteRoadmapItem = <
+  TError = ErrorType<ErrorEnvelope>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof deleteRoadmapItem>>,
+    TError,
+    { id: string },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof deleteRoadmapItem>>,
+  TError,
+  { id: string },
+  TContext
+> => {
+  return useMutation(getDeleteRoadmapItemMutationOptions(options));
+};
+
+/**
+ * @summary Vote on a roadmap item (requires auth, not subscription)
+ */
+export const getVoteOnRoadmapItemUrl = (id: string) => {
+  return `/api/roadmap/${id}/vote`;
+};
+
+export const voteOnRoadmapItem = async (
+  id: string,
+  roadmapVoteRequest: RoadmapVoteRequest,
+  options?: RequestInit,
+): Promise<RoadmapItem> => {
+  return customFetch<RoadmapItem>(getVoteOnRoadmapItemUrl(id), {
+    ...options,
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(roadmapVoteRequest),
+  });
+};
+
+export const getVoteOnRoadmapItemMutationOptions = <
+  TError = ErrorType<ErrorEnvelope>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof voteOnRoadmapItem>>,
+    TError,
+    { id: string; data: BodyType<RoadmapVoteRequest> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof voteOnRoadmapItem>>,
+  TError,
+  { id: string; data: BodyType<RoadmapVoteRequest> },
+  TContext
+> => {
+  const mutationKey = ["voteOnRoadmapItem"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof voteOnRoadmapItem>>,
+    { id: string; data: BodyType<RoadmapVoteRequest> }
+  > = (props) => {
+    const { id, data } = props ?? {};
+
+    return voteOnRoadmapItem(id, data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type VoteOnRoadmapItemMutationResult = NonNullable<
+  Awaited<ReturnType<typeof voteOnRoadmapItem>>
+>;
+export type VoteOnRoadmapItemMutationBody = BodyType<RoadmapVoteRequest>;
+export type VoteOnRoadmapItemMutationError = ErrorType<ErrorEnvelope>;
+
+/**
+ * @summary Vote on a roadmap item (requires auth, not subscription)
+ */
+export const useVoteOnRoadmapItem = <
+  TError = ErrorType<ErrorEnvelope>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof voteOnRoadmapItem>>,
+    TError,
+    { id: string; data: BodyType<RoadmapVoteRequest> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof voteOnRoadmapItem>>,
+  TError,
+  { id: string; data: BodyType<RoadmapVoteRequest> },
+  TContext
+> => {
+  return useMutation(getVoteOnRoadmapItemMutationOptions(options));
+};

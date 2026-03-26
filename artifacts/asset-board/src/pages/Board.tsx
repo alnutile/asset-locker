@@ -4,7 +4,7 @@ import Sidebar from "@/components/Sidebar";
 import { useListAssets, useGetCurrentAuthUser } from "@workspace/api-client-react";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
-import { Search, Upload, LogOut, Image as ImageIcon, BarChart3 } from "lucide-react";
+import { Search, Upload, LogOut, Image as ImageIcon, BarChart3, Map } from "lucide-react";
 import { Dialog, DialogContent, DialogTitle, DialogHeader } from "@/components/ui/dialog";
 import Uploader from "@/components/Uploader";
 import AssetCard from "@/components/AssetCard";
@@ -72,6 +72,16 @@ export default function Board() {
               Upload Assets
             </Button>
             
+            <Button
+              variant="ghost"
+              size="icon"
+              onClick={() => setLocation("/roadmap")}
+              className="rounded-full text-muted-foreground hover:text-white"
+              title="Public Roadmap"
+            >
+              <Map className="w-4 h-4" />
+            </Button>
+
             {isAdmin && (
               <Button
                 variant="ghost"

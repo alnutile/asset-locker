@@ -340,3 +340,92 @@ export const GetLifetimeSlotsResponse = zod.object({
   total: zod.number(),
   available: zod.boolean(),
 });
+
+/**
+ * @summary List all roadmap items with vote counts
+ */
+export const ListRoadmapItemsResponse = zod.object({
+  items: zod.array(
+    zod.object({
+      id: zod.string(),
+      title: zod.string(),
+      description: zod.string().nullish(),
+      status: zod.enum(["in_progress", "planned", "idea"]),
+      displayOrder: zod.number(),
+      voteUp: zod.number(),
+      voteDown: zod.number(),
+      myVote: zod.enum(["up", "down", "null"]).nullish(),
+      createdAt: zod.date(),
+      updatedAt: zod.date(),
+    }),
+  ),
+});
+
+/**
+ * @summary Create a roadmap item (admin only)
+ */
+
+export const CreateRoadmapItemBody = zod.object({
+  title: zod.string().min(1),
+  description: zod.string().nullish(),
+  status: zod.enum(["in_progress", "planned", "idea"]),
+  displayOrder: zod.number().optional(),
+});
+
+/**
+ * @summary Update a roadmap item (admin only)
+ */
+export const UpdateRoadmapItemParams = zod.object({
+  id: zod.coerce.string(),
+});
+
+export const UpdateRoadmapItemBody = zod.object({
+  title: zod.string().min(1).optional(),
+  description: zod.string().nullish(),
+  status: zod.enum(["in_progress", "planned", "idea"]).optional(),
+  displayOrder: zod.number().optional(),
+});
+
+export const UpdateRoadmapItemResponse = zod.object({
+  id: zod.string(),
+  title: zod.string(),
+  description: zod.string().nullish(),
+  status: zod.enum(["in_progress", "planned", "idea"]),
+  displayOrder: zod.number(),
+  voteUp: zod.number(),
+  voteDown: zod.number(),
+  myVote: zod.enum(["up", "down", "null"]).nullish(),
+  createdAt: zod.date(),
+  updatedAt: zod.date(),
+});
+
+/**
+ * @summary Delete a roadmap item (admin only)
+ */
+export const DeleteRoadmapItemParams = zod.object({
+  id: zod.coerce.string(),
+});
+
+/**
+ * @summary Vote on a roadmap item (requires auth, not subscription)
+ */
+export const VoteOnRoadmapItemParams = zod.object({
+  id: zod.coerce.string(),
+});
+
+export const VoteOnRoadmapItemBody = zod.object({
+  vote: zod.enum(["up", "down", "null"]).nullable(),
+});
+
+export const VoteOnRoadmapItemResponse = zod.object({
+  id: zod.string(),
+  title: zod.string(),
+  description: zod.string().nullish(),
+  status: zod.enum(["in_progress", "planned", "idea"]),
+  displayOrder: zod.number(),
+  voteUp: zod.number(),
+  voteDown: zod.number(),
+  myVote: zod.enum(["up", "down", "null"]).nullish(),
+  createdAt: zod.date(),
+  updatedAt: zod.date(),
+});

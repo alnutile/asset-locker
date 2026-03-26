@@ -5,6 +5,7 @@ import storageRouter from "./storage";
 import assetsRouter from "./assets";
 import billingRouter from "./billing";
 import adminRouter from "./admin";
+import roadmapRouter from "./roadmap";
 
 const router: IRouter = Router();
 
@@ -14,5 +15,6 @@ router.use(storageRouter);
 router.use(assetsRouter);
 router.use(billingRouter);
 router.use(adminRouter);
+router.use(roadmapRouter);
 
 export default router;
