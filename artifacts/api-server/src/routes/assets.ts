@@ -48,10 +48,43 @@ async function checkSubscription(userId: string): Promise<boolean> {
       AND payment_status = 'paid'
       LIMIT 1
     `);
-    return (csResult.rows?.length ?? 0) > 0;
+    if ((csResult.rows?.length ?? 0) > 0) return true;
   } catch {
-    return false;
+    // DB sync tables unavailable — fall through to direct Stripe API check
   }
+
+  // 4. Direct Stripe API fallback — used when DB sync tables are unavailable (e.g. fresh production deploy)
+  try {
+    const { getUncachableStripeClient } = await import("../stripeClient.js");
+    const { db: dbConn, usersTable } = await import("@workspace/db");
+    const { eq: eqOp } = await import("drizzle-orm");
+    const stripe = await getUncachableStripeClient();
+
+    // Search payment intents by userId metadata
+    const piSearch = await stripe.paymentIntents.search({
+      query: `metadata['userId']:'${userId}' AND status:'succeeded'`,
+      limit: 1,
+    });
+    if (piSearch.data.length > 0) return true;
+
+    // Check active subscriptions via customer email
+    const [user] = await dbConn.select().from(usersTable).where(eqOp(usersTable.id, userId));
+    if (user?.email) {
+      const customers = await stripe.customers.list({ email: user.email, limit: 1 });
+      if (customers.data.length > 0) {
+        const subs = await stripe.subscriptions.list({
+          customer: customers.data[0].id,
+          status: "active",
+          limit: 1,
+        });
+        if (subs.data.length > 0) return true;
+      }
+    }
+  } catch {
+    // Stripe API fallback failed
+  }
+
+  return false;
 }
 
 router.get("/assets", async (req: Request, res: Response) => {
