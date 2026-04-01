@@ -4,6 +4,7 @@ import { db, userIntegrationsTable, assetsTable } from "@workspace/db";
 import { eq, and } from "drizzle-orm";
 import { z } from "zod";
 import { ObjectStorageService } from "../lib/objectStorage";
+import { checkSubscription, scheduleAiTagging } from "./assets.js";
 
 const router: IRouter = Router();
 
@@ -142,6 +143,26 @@ router.delete("/integrations/:provider", async (req: Request, res: Response) => 
   }
 });
 
+interface FreepikResourceItem {
+  id: number | string;
+  title?: string;
+  name?: string;
+  type?: string;
+  url?: string;
+  image?: { source?: { url?: string } };
+  preview_url?: string;
+  thumbnails?: Array<{ url?: string }>;
+}
+
+interface FreepikApiResponse {
+  data?: FreepikResourceItem[];
+  meta?: {
+    current_page?: number;
+    last_page?: number;
+    total?: number;
+  };
+}
+
 router.get("/integrations/freepik/resources", async (req: Request, res: Response) => {
   if (!requireAuth(req, res)) return;
   const userId = req.user!.id;
@@ -191,9 +212,9 @@ router.get("/integrations/freepik/resources", async (req: Request, res: Response
       return;
     }
 
-    const data = await freepikRes.json();
+    const data = (await freepikRes.json()) as FreepikApiResponse;
 
-    const resources = (data.data ?? []).map((item: any) => ({
+    const resources = (data.data ?? []).map((item: FreepikResourceItem) => ({
       id: String(item.id),
       title: item.title ?? item.name ?? "Untitled",
       thumbnailUrl:
@@ -219,6 +240,11 @@ router.get("/integrations/freepik/resources", async (req: Request, res: Response
   }
 });
 
+interface FreepikDownloadResponse {
+  data?: { url?: string };
+  url?: string;
+}
+
 router.post("/integrations/freepik/import", async (req: Request, res: Response) => {
   if (!requireAuth(req, res)) return;
   const userId = req.user!.id;
@@ -237,6 +263,12 @@ router.post("/integrations/freepik/import", async (req: Request, res: Response) 
   }
 
   const { resourceId, title, collectionId } = body.data;
+
+  const hasSub = await checkSubscription(userId);
+  if (!hasSub) {
+    res.status(402).json({ error: "Active subscription required" });
+    return;
+  }
 
   try {
     const [integration] = await db
@@ -272,7 +304,7 @@ router.post("/integrations/freepik/import", async (req: Request, res: Response) 
       return;
     }
 
-    const downloadData = await downloadRes.json();
+    const downloadData = (await downloadRes.json()) as FreepikDownloadResponse;
     const downloadUrl: string | undefined =
       downloadData.data?.url ?? downloadData.url;
 
@@ -338,6 +370,10 @@ router.post("/integrations/freepik/import", async (req: Request, res: Response) 
       userTags: (asset.userTags as string[]) ?? [],
       createdAt: asset.createdAt.toISOString(),
     });
+
+    scheduleAiTagging(assetId, userId, objectPath).catch((err) =>
+      req.log.error({ err }, "AI tagging failed for imported Freepik asset " + assetId),
+    );
   } catch (err) {
     req.log.error({ err }, "Error importing Freepik resource");
     res.status(500).json({ error: "Failed to import Freepik resource" });

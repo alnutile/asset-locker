@@ -509,5 +509,5 @@ async function retryAiTaggingForFailed() {
   }
 }
 
-export { retryAiTaggingForFailed };
+export { retryAiTaggingForFailed, checkSubscription, scheduleAiTagging };
 export default router;
