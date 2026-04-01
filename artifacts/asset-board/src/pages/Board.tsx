@@ -4,12 +4,14 @@ import Sidebar from "@/components/Sidebar";
 import { useListAssets, useGetCurrentAuthUser } from "@workspace/api-client-react";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
-import { Search, Upload, LogOut, Image as ImageIcon, BarChart3, Map } from "lucide-react";
+import { Search, Upload, LogOut, Image as ImageIcon, BarChart3, Map, Layers } from "lucide-react";
 import { Dialog, DialogContent, DialogTitle, DialogHeader } from "@/components/ui/dialog";
 import Uploader from "@/components/Uploader";
 import AssetCard from "@/components/AssetCard";
 import AssetDetailModal from "@/components/AssetDetailModal";
+import FreepikBrowser from "@/components/FreepikBrowser";
 import { type Asset } from "@workspace/api-client-react/src/generated/api.schemas";
+import { useListIntegrations } from "@workspace/api-client-react";
 
 const ADMIN_IDS = (import.meta.env.VITE_ADMIN_USER_IDS ?? "")
   .split(",")
@@ -43,7 +45,13 @@ export default function Board() {
   const assets = assetsData?.assets || [];
 
   const [isUploadOpen, setIsUploadOpen] = useState(false);
+  const [isFreepikOpen, setIsFreepikOpen] = useState(false);
   const [selectedAsset, setSelectedAsset] = useState<Asset | null>(null);
+
+  const { data: integrationsData } = useListIntegrations();
+  const hasFreepik = integrationsData?.integrations?.some(
+    (i) => i.provider === "freepik" && i.enabled,
+  );
 
   const currentUserId = String(authData?.user?.id ?? "");
   const isAdmin = ADMIN_IDS.length > 0 && ADMIN_IDS.includes(currentUserId);
@@ -73,6 +81,16 @@ export default function Board() {
           </div>
 
           <div className="flex items-center gap-4 ml-4">
+            {hasFreepik && (
+              <Button
+                variant="ghost"
+                onClick={() => setIsFreepikOpen(true)}
+                className="rounded-full text-muted-foreground hover:text-white border border-white/10 hover:border-white/20"
+              >
+                <Layers className="w-4 h-4 mr-2" />
+                Browse Freepik
+              </Button>
+            )}
             <Button onClick={() => setIsUploadOpen(true)} className="rounded-full shadow-lg shadow-primary/20">
               <Upload className="w-4 h-4 mr-2" />
               Upload Assets
@@ -168,6 +186,12 @@ export default function Board() {
       <AssetDetailModal 
         asset={selectedAsset} 
         onClose={() => setSelectedAsset(null)} 
+      />
+
+      <FreepikBrowser
+        open={isFreepikOpen}
+        onOpenChange={setIsFreepikOpen}
+        collectionId={activeCollectionId}
       />
     </div>
   );

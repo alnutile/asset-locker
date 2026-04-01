@@ -275,6 +275,81 @@ export const DeleteCollectionParams = zod.object({
 });
 
 /**
+ * @summary List all connected integrations for the current user
+ */
+export const ListIntegrationsResponse = zod.object({
+  integrations: zod.array(
+    zod.object({
+      id: zod.string(),
+      provider: zod.string(),
+      enabled: zod.boolean(),
+      createdAt: zod.date(),
+      updatedAt: zod.date(),
+    }),
+  ),
+});
+
+/**
+ * @summary Save or update an integration API key
+ */
+
+export const UpsertIntegrationBody = zod.object({
+  provider: zod.string().min(1),
+  apiKey: zod.string().min(1),
+});
+
+export const UpsertIntegrationResponse = zod.object({
+  id: zod.string(),
+  provider: zod.string(),
+  enabled: zod.boolean(),
+  createdAt: zod.date(),
+  updatedAt: zod.date(),
+});
+
+/**
+ * @summary Disconnect an integration
+ */
+export const DeleteIntegrationParams = zod.object({
+  provider: zod.coerce.string(),
+});
+
+/**
+ * @summary Search Freepik resources via the user's stored API key
+ */
+
+export const ListFreepikResourcesQueryParams = zod.object({
+  query: zod.coerce.string().optional().describe("Search term"),
+  page: zod.coerce.number().min(1).optional().describe("Page number"),
+});
+
+export const ListFreepikResourcesResponse = zod.object({
+  resources: zod.array(
+    zod.object({
+      id: zod.string(),
+      title: zod.string(),
+      thumbnailUrl: zod.string().nullish(),
+      type: zod.string(),
+      url: zod.string().nullish(),
+    }),
+  ),
+  meta: zod.object({
+    currentPage: zod.number(),
+    lastPage: zod.number(),
+    total: zod.number(),
+  }),
+});
+
+/**
+ * @summary Download a Freepik resource and add it to the user's asset board
+ */
+
+export const ImportFreepikResourceBody = zod.object({
+  resourceId: zod.string().min(1),
+  title: zod.string().optional(),
+  collectionId: zod.string().nullish(),
+});
+
+/**
  * @summary Get the current user's subscription status
  */
 export const GetBillingStatusResponse = zod.object({

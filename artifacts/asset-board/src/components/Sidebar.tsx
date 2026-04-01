@@ -1,9 +1,10 @@
 import { useListCollections, useCreateCollection, useDeleteCollection, useUpdateCollection } from "@workspace/api-client-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Folder, Plus, MoreVertical, Trash2, Edit2, LayoutGrid } from "lucide-react";
+import { Folder, Plus, MoreVertical, Trash2, Edit2, LayoutGrid, Settings } from "lucide-react";
 import { useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
+import { useLocation } from "wouter";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -26,6 +27,7 @@ interface SidebarProps {
 export default function Sidebar({ activeCollectionId, onSelectCollection }: SidebarProps) {
   const { data } = useListCollections();
   const collections = data?.collections || [];
+  const [, setLocation] = useLocation();
   
   const [isCreating, setIsCreating] = useState(false);
   const [newCollectionName, setNewCollectionName] = useState("");
@@ -143,6 +145,16 @@ export default function Sidebar({ activeCollectionId, onSelectCollection }: Side
             </DropdownMenu>
           </div>
         ))}
+      </div>
+
+      <div className="shrink-0 p-2 border-t border-border mt-auto">
+        <button
+          onClick={() => setLocation("/settings")}
+          className="w-full flex items-center px-3 py-2.5 rounded-lg text-sm font-medium text-muted-foreground hover:bg-white/5 hover:text-white transition-colors"
+        >
+          <Settings className="w-4 h-4 mr-3" />
+          Settings
+        </button>
       </div>
 
       {/* Create Dialog */}

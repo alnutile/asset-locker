@@ -31,10 +31,15 @@ import type {
   CreateCollectionRequest,
   CreateRoadmapItemRequest,
   ErrorEnvelope,
+  FreepikImportRequest,
+  FreepikResourceListResponse,
   HandleBrowserLoginCallbackParams,
   HealthStatus,
+  Integration,
+  IntegrationListResponse,
   LifetimeSlotsResponse,
   ListAssetsParams,
+  ListFreepikResourcesParams,
   LogoutSuccess,
   MobileTokenExchangeRequest,
   MobileTokenExchangeSuccess,
@@ -47,6 +52,7 @@ import type {
   UpdateRoadmapItemRequest,
   UploadUrlRequest,
   UploadUrlResponse,
+  UpsertIntegrationRequest,
 } from "./api.schemas";
 
 import { customFetch } from "../custom-fetch";
@@ -1687,6 +1693,443 @@ export const useDeleteCollection = <
   TContext
 > => {
   return useMutation(getDeleteCollectionMutationOptions(options));
+};
+
+/**
+ * @summary List all connected integrations for the current user
+ */
+export const getListIntegrationsUrl = () => {
+  return `/api/integrations`;
+};
+
+export const listIntegrations = async (
+  options?: RequestInit,
+): Promise<IntegrationListResponse> => {
+  return customFetch<IntegrationListResponse>(getListIntegrationsUrl(), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getListIntegrationsQueryKey = () => {
+  return [`/api/integrations`] as const;
+};
+
+export const getListIntegrationsQueryOptions = <
+  TData = Awaited<ReturnType<typeof listIntegrations>>,
+  TError = ErrorType<ErrorEnvelope>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof listIntegrations>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getListIntegrationsQueryKey();
+
+  const queryFn: QueryFunction<
+    Awaited<ReturnType<typeof listIntegrations>>
+  > = ({ signal }) => listIntegrations({ signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof listIntegrations>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type ListIntegrationsQueryResult = NonNullable<
+  Awaited<ReturnType<typeof listIntegrations>>
+>;
+export type ListIntegrationsQueryError = ErrorType<ErrorEnvelope>;
+
+/**
+ * @summary List all connected integrations for the current user
+ */
+
+export function useListIntegrations<
+  TData = Awaited<ReturnType<typeof listIntegrations>>,
+  TError = ErrorType<ErrorEnvelope>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof listIntegrations>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getListIntegrationsQueryOptions(options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * @summary Save or update an integration API key
+ */
+export const getUpsertIntegrationUrl = () => {
+  return `/api/integrations`;
+};
+
+export const upsertIntegration = async (
+  upsertIntegrationRequest: UpsertIntegrationRequest,
+  options?: RequestInit,
+): Promise<Integration> => {
+  return customFetch<Integration>(getUpsertIntegrationUrl(), {
+    ...options,
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(upsertIntegrationRequest),
+  });
+};
+
+export const getUpsertIntegrationMutationOptions = <
+  TError = ErrorType<ErrorEnvelope>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof upsertIntegration>>,
+    TError,
+    { data: BodyType<UpsertIntegrationRequest> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof upsertIntegration>>,
+  TError,
+  { data: BodyType<UpsertIntegrationRequest> },
+  TContext
+> => {
+  const mutationKey = ["upsertIntegration"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof upsertIntegration>>,
+    { data: BodyType<UpsertIntegrationRequest> }
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return upsertIntegration(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type UpsertIntegrationMutationResult = NonNullable<
+  Awaited<ReturnType<typeof upsertIntegration>>
+>;
+export type UpsertIntegrationMutationBody = BodyType<UpsertIntegrationRequest>;
+export type UpsertIntegrationMutationError = ErrorType<ErrorEnvelope>;
+
+/**
+ * @summary Save or update an integration API key
+ */
+export const useUpsertIntegration = <
+  TError = ErrorType<ErrorEnvelope>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof upsertIntegration>>,
+    TError,
+    { data: BodyType<UpsertIntegrationRequest> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof upsertIntegration>>,
+  TError,
+  { data: BodyType<UpsertIntegrationRequest> },
+  TContext
+> => {
+  return useMutation(getUpsertIntegrationMutationOptions(options));
+};
+
+/**
+ * @summary Disconnect an integration
+ */
+export const getDeleteIntegrationUrl = (provider: string) => {
+  return `/api/integrations/${provider}`;
+};
+
+export const deleteIntegration = async (
+  provider: string,
+  options?: RequestInit,
+): Promise<void> => {
+  return customFetch<void>(getDeleteIntegrationUrl(provider), {
+    ...options,
+    method: "DELETE",
+  });
+};
+
+export const getDeleteIntegrationMutationOptions = <
+  TError = ErrorType<ErrorEnvelope>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof deleteIntegration>>,
+    TError,
+    { provider: string },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof deleteIntegration>>,
+  TError,
+  { provider: string },
+  TContext
+> => {
+  const mutationKey = ["deleteIntegration"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof deleteIntegration>>,
+    { provider: string }
+  > = (props) => {
+    const { provider } = props ?? {};
+
+    return deleteIntegration(provider, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type DeleteIntegrationMutationResult = NonNullable<
+  Awaited<ReturnType<typeof deleteIntegration>>
+>;
+
+export type DeleteIntegrationMutationError = ErrorType<ErrorEnvelope>;
+
+/**
+ * @summary Disconnect an integration
+ */
+export const useDeleteIntegration = <
+  TError = ErrorType<ErrorEnvelope>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof deleteIntegration>>,
+    TError,
+    { provider: string },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof deleteIntegration>>,
+  TError,
+  { provider: string },
+  TContext
+> => {
+  return useMutation(getDeleteIntegrationMutationOptions(options));
+};
+
+/**
+ * @summary Search Freepik resources via the user's stored API key
+ */
+export const getListFreepikResourcesUrl = (
+  params?: ListFreepikResourcesParams,
+) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? "null" : value.toString());
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0
+    ? `/api/integrations/freepik/resources?${stringifiedParams}`
+    : `/api/integrations/freepik/resources`;
+};
+
+export const listFreepikResources = async (
+  params?: ListFreepikResourcesParams,
+  options?: RequestInit,
+): Promise<FreepikResourceListResponse> => {
+  return customFetch<FreepikResourceListResponse>(
+    getListFreepikResourcesUrl(params),
+    {
+      ...options,
+      method: "GET",
+    },
+  );
+};
+
+export const getListFreepikResourcesQueryKey = (
+  params?: ListFreepikResourcesParams,
+) => {
+  return [
+    `/api/integrations/freepik/resources`,
+    ...(params ? [params] : []),
+  ] as const;
+};
+
+export const getListFreepikResourcesQueryOptions = <
+  TData = Awaited<ReturnType<typeof listFreepikResources>>,
+  TError = ErrorType<ErrorEnvelope>,
+>(
+  params?: ListFreepikResourcesParams,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof listFreepikResources>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey =
+    queryOptions?.queryKey ?? getListFreepikResourcesQueryKey(params);
+
+  const queryFn: QueryFunction<
+    Awaited<ReturnType<typeof listFreepikResources>>
+  > = ({ signal }) =>
+    listFreepikResources(params, { signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof listFreepikResources>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type ListFreepikResourcesQueryResult = NonNullable<
+  Awaited<ReturnType<typeof listFreepikResources>>
+>;
+export type ListFreepikResourcesQueryError = ErrorType<ErrorEnvelope>;
+
+/**
+ * @summary Search Freepik resources via the user's stored API key
+ */
+
+export function useListFreepikResources<
+  TData = Awaited<ReturnType<typeof listFreepikResources>>,
+  TError = ErrorType<ErrorEnvelope>,
+>(
+  params?: ListFreepikResourcesParams,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof listFreepikResources>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getListFreepikResourcesQueryOptions(params, options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * @summary Download a Freepik resource and add it to the user's asset board
+ */
+export const getImportFreepikResourceUrl = () => {
+  return `/api/integrations/freepik/import`;
+};
+
+export const importFreepikResource = async (
+  freepikImportRequest: FreepikImportRequest,
+  options?: RequestInit,
+): Promise<Asset> => {
+  return customFetch<Asset>(getImportFreepikResourceUrl(), {
+    ...options,
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(freepikImportRequest),
+  });
+};
+
+export const getImportFreepikResourceMutationOptions = <
+  TError = ErrorType<ErrorEnvelope>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof importFreepikResource>>,
+    TError,
+    { data: BodyType<FreepikImportRequest> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof importFreepikResource>>,
+  TError,
+  { data: BodyType<FreepikImportRequest> },
+  TContext
+> => {
+  const mutationKey = ["importFreepikResource"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof importFreepikResource>>,
+    { data: BodyType<FreepikImportRequest> }
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return importFreepikResource(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type ImportFreepikResourceMutationResult = NonNullable<
+  Awaited<ReturnType<typeof importFreepikResource>>
+>;
+export type ImportFreepikResourceMutationBody = BodyType<FreepikImportRequest>;
+export type ImportFreepikResourceMutationError = ErrorType<ErrorEnvelope>;
+
+/**
+ * @summary Download a Freepik resource and add it to the user's asset board
+ */
+export const useImportFreepikResource = <
+  TError = ErrorType<ErrorEnvelope>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof importFreepikResource>>,
+    TError,
+    { data: BodyType<FreepikImportRequest> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof importFreepikResource>>,
+  TError,
+  { data: BodyType<FreepikImportRequest> },
+  TContext
+> => {
+  return useMutation(getImportFreepikResourceMutationOptions(options));
 };
 
 /**

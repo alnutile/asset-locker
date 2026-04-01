@@ -18,6 +18,8 @@ tags:
     description: Asset management (images, tags, collections).
   - name: Billing
     description: Stripe subscription and billing endpoints.
+  - name: Integrations
+    description: Third-party integration management and resource browsing.
 paths:
   /healthz:
     get:
@@ -467,6 +469,154 @@ paths:
           description: Deleted.
         '401':
           description: Unauthorized.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+
+  /integrations:
+    get:
+      tags: [Integrations]
+      operationId: listIntegrations
+      summary: List all connected integrations for the current user
+      responses:
+        '200':
+          description: List of integrations (API keys omitted).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/IntegrationListResponse'
+        '401':
+          description: Unauthorized.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+    post:
+      tags: [Integrations]
+      operationId: upsertIntegration
+      summary: Save or update an integration API key
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpsertIntegrationRequest'
+      responses:
+        '200':
+          description: Integration saved.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Integration'
+        '400':
+          description: Invalid request.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '401':
+          description: Unauthorized.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+  /integrations/{provider}:
+    delete:
+      tags: [Integrations]
+      operationId: deleteIntegration
+      summary: Disconnect an integration
+      parameters:
+        - name: provider
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '204':
+          description: Deleted.
+        '401':
+          description: Unauthorized.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '404':
+          description: Not found.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+  /integrations/freepik/resources:
+    get:
+      tags: [Integrations]
+      operationId: listFreepikResources
+      summary: Search Freepik resources via the user's stored API key
+      parameters:
+        - name: query
+          in: query
+          required: false
+          schema:
+            type: string
+          description: Search term
+        - name: page
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+          description: Page number
+      responses:
+        '200':
+          description: List of Freepik resources.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FreepikResourceListResponse'
+        '401':
+          description: Unauthorized.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '404':
+          description: Freepik integration not connected.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+  /integrations/freepik/import:
+    post:
+      tags: [Integrations]
+      operationId: importFreepikResource
+      summary: Download a Freepik resource and add it to the user's asset board
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/FreepikImportRequest'
+      responses:
+        '201':
+          description: Asset created from the Freepik resource.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Asset'
+        '400':
+          description: Invalid request.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '401':
+          description: Unauthorized.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '404':
+          description: Freepik integration not connected.
           content:
             application/json:
               schema:
@@ -1006,6 +1156,86 @@ components:
           type: integer
         available:
           type: boolean
+
+    Integration:
+      type: object
+      required: [id, provider, enabled, createdAt, updatedAt]
+      properties:
+        id:
+          type: string
+        provider:
+          type: string
+        enabled:
+          type: boolean
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+    IntegrationListResponse:
+      type: object
+      required: [integrations]
+      properties:
+        integrations:
+          type: array
+          items:
+            $ref: '#/components/schemas/Integration'
+    UpsertIntegrationRequest:
+      type: object
+      required: [provider, apiKey]
+      properties:
+        provider:
+          type: string
+          minLength: 1
+        apiKey:
+          type: string
+          minLength: 1
+    FreepikResource:
+      type: object
+      required: [id, title, type]
+      properties:
+        id:
+          type: string
+        title:
+          type: string
+        thumbnailUrl:
+          type: [string, 'null']
+        type:
+          type: string
+        url:
+          type: [string, 'null']
+    FreepikResourceMeta:
+      type: object
+      required: [currentPage, lastPage, total]
+      properties:
+        currentPage:
+          type: integer
+        lastPage:
+          type: integer
+        total:
+          type: integer
+    FreepikResourceListResponse:
+      type: object
+      required: [resources, meta]
+      properties:
+        resources:
+          type: array
+          items:
+            $ref: '#/components/schemas/FreepikResource'
+        meta:
+          $ref: '#/components/schemas/FreepikResourceMeta'
+    FreepikImportRequest:
+      type: object
+      required: [resourceId]
+      properties:
+        resourceId:
+          type: string
+          minLength: 1
+        title:
+          type: string
+        collectionId:
+          type: [string, 'null']
 
     RoadmapItem:
       type: object

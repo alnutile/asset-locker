@@ -183,6 +183,54 @@ export interface LifetimeSlotsResponse {
   available: boolean;
 }
 
+export interface Integration {
+  id: string;
+  provider: string;
+  enabled: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface IntegrationListResponse {
+  integrations: Integration[];
+}
+
+export interface UpsertIntegrationRequest {
+  /** @minLength 1 */
+  provider: string;
+  /** @minLength 1 */
+  apiKey: string;
+}
+
+export interface FreepikResource {
+  id: string;
+  title: string;
+  /** @nullable */
+  thumbnailUrl?: string | null;
+  type: string;
+  /** @nullable */
+  url?: string | null;
+}
+
+export interface FreepikResourceMeta {
+  currentPage: number;
+  lastPage: number;
+  total: number;
+}
+
+export interface FreepikResourceListResponse {
+  resources: FreepikResource[];
+  meta: FreepikResourceMeta;
+}
+
+export interface FreepikImportRequest {
+  /** @minLength 1 */
+  resourceId: string;
+  title?: string;
+  /** @nullable */
+  collectionId?: string | null;
+}
+
 export type RoadmapItemStatus =
   (typeof RoadmapItemStatus)[keyof typeof RoadmapItemStatus];
 
@@ -292,4 +340,16 @@ export type ListAssetsParams = {
    * Filter by collection ID
    */
   collectionId?: string;
+};
+
+export type ListFreepikResourcesParams = {
+  /**
+   * Search term
+   */
+  query?: string;
+  /**
+   * Page number
+   * @minimum 1
+   */
+  page?: number;
 };

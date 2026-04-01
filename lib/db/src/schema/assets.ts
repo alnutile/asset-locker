@@ -1,4 +1,4 @@
-import { pgTable, text, integer, timestamp, jsonb, unique } from "drizzle-orm/pg-core";
+import { pgTable, text, integer, timestamp, jsonb, unique, boolean } from "drizzle-orm/pg-core";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod/v4";
 
@@ -57,6 +57,18 @@ export const roadmapVotesTable = pgTable("roadmap_votes", {
   unique("roadmap_votes_item_user_unique").on(t.itemId, t.userId),
 ]);
 
+export const userIntegrationsTable = pgTable("user_integrations", {
+  id: text("id").primaryKey(),
+  userId: text("user_id").notNull(),
+  provider: text("provider").notNull(),
+  apiKey: text("api_key").notNull(),
+  enabled: boolean("enabled").notNull().default(true),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+  updatedAt: timestamp("updated_at").notNull().defaultNow(),
+}, (t) => [
+  unique("user_integrations_user_provider_unique").on(t.userId, t.provider),
+]);
+
 export const insertAssetSchema = createInsertSchema(assetsTable);
 export const insertCollectionSchema = createInsertSchema(collectionsTable);
 export const insertAiUsageLogSchema = createInsertSchema(aiUsageLogsTable);
@@ -70,3 +82,4 @@ export type InsertCollection = z.infer<typeof insertCollectionSchema>;
 export type AiUsageLog = typeof aiUsageLogsTable.$inferSelect;
 export type RoadmapItem = typeof roadmapItemsTable.$inferSelect;
 export type RoadmapVote = typeof roadmapVotesTable.$inferSelect;
+export type UserIntegration = typeof userIntegrationsTable.$inferSelect;

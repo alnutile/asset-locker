@@ -7,6 +7,7 @@ import BillingBoundary from "@/components/BillingBoundary";
 import Board from "@/pages/Board";
 import Admin from "@/pages/Admin";
 import Roadmap from "@/pages/Roadmap";
+import Settings from "@/pages/Settings";
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -27,6 +28,13 @@ function Router() {
       </Route>
       <Route path="/roadmap">
         <Roadmap />
+      </Route>
+      <Route path="/settings">
+        <AuthBoundary>
+          <BillingBoundary>
+            <Settings />
+          </BillingBoundary>
+        </AuthBoundary>
       </Route>
       <Route path="/">
         <AuthBoundary>
