@@ -197,7 +197,8 @@ router.get("/integrations/freepik/resources", async (req: Request, res: Response
     }
 
     const query = String(req.query.query ?? "");
-    const page = parseInt(String(req.query.page ?? "1"), 10);
+    const rawPage = parseInt(String(req.query.page ?? "1"), 10);
+    const page = Number.isFinite(rawPage) && rawPage >= 1 ? rawPage : 1;
     const limit = 20;
 
     const params = new URLSearchParams({
@@ -325,7 +326,22 @@ router.post("/integrations/freepik/import", async (req: Request, res: Response) 
       return;
     }
 
-    const imageRes = await fetch(downloadUrl);
+    let parsedDownloadUrl: URL;
+    try {
+      parsedDownloadUrl = new URL(downloadUrl);
+    } catch {
+      res.status(502).json({ error: "Invalid download URL returned by Freepik" });
+      return;
+    }
+
+    const allowedHosts = ["cdn.freepik.com", "img.freepik.com", "api.freepik.com"];
+    if (!allowedHosts.some((h) => parsedDownloadUrl.hostname === h || parsedDownloadUrl.hostname.endsWith(`.${h}`))) {
+      req.log.warn({ hostname: parsedDownloadUrl.hostname }, "Blocked SSRF attempt: disallowed download hostname");
+      res.status(502).json({ error: "Download URL hostname not allowed" });
+      return;
+    }
+
+    const imageRes = await fetch(parsedDownloadUrl.toString());
     if (!imageRes.ok) {
       res.status(502).json({ error: "Failed to download image from Freepik" });
       return;
