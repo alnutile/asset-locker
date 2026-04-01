@@ -20,7 +20,7 @@ import {
 
 interface SidebarProps {
   activeCollectionId: string | null;
-  onSelectCollection: (id: string | null) => void;
+  onSelectCollection: (collection: { id: string; name: string } | null) => void;
 }
 
 export default function Sidebar({ activeCollectionId, onSelectCollection }: SidebarProps) {
@@ -115,7 +115,7 @@ export default function Sidebar({ activeCollectionId, onSelectCollection }: Side
         {collections.map(c => (
           <div key={c.id} className="flex items-center group relative">
             <button
-              onClick={() => onSelectCollection(c.id)}
+              onClick={() => onSelectCollection({ id: c.id, name: c.name })}
               className={`flex-1 flex items-center px-3 py-2.5 rounded-lg text-sm font-medium transition-colors ${
                 activeCollectionId === c.id 
                   ? 'bg-primary/10 text-primary' 

@@ -8,6 +8,7 @@ import { formatBytes } from "@/lib/utils";
 
 interface UploaderProps {
   collectionId: string | null;
+  collectionName: string | null;
   onComplete: () => void;
 }
 
@@ -19,11 +20,14 @@ interface UploadTask {
   error?: string;
 }
 
-export default function Uploader({ collectionId, onComplete }: UploaderProps) {
+export default function Uploader({ collectionId, collectionName, onComplete }: UploaderProps) {
   const [tasks, setTasks] = useState<UploadTask[]>([]);
+  const [collectionDismissed, setCollectionDismissed] = useState(false);
   const queryClient = useQueryClient();
   const reqUrlMut = useRequestUploadUrl();
   const createAssetMut = useCreateAsset();
+
+  const effectiveCollectionId = collectionDismissed ? null : collectionId;
 
   const processUpload = async (task: UploadTask) => {
     try {
@@ -54,7 +58,7 @@ export default function Uploader({ collectionId, onComplete }: UploaderProps) {
           filename: task.file.name,
           contentType: task.file.type,
           sizeBytes: task.file.size,
-          collectionId
+          collectionId: effectiveCollectionId
         }
       });
 
@@ -77,7 +81,7 @@ export default function Uploader({ collectionId, onComplete }: UploaderProps) {
     
     setTasks(prev => [...prev, ...newTasks]);
     newTasks.forEach(processUpload);
-  }, [collectionId]);
+  }, [effectiveCollectionId]);
 
   const { getRootProps, getInputProps, isDragActive } = useDropzone({ 
     onDrop,
@@ -88,6 +92,21 @@ export default function Uploader({ collectionId, onComplete }: UploaderProps) {
 
   return (
     <div className="flex flex-col gap-6">
+      {collectionId && collectionName && !collectionDismissed && (
+        <div className="flex items-center gap-2">
+          <span className="flex items-center gap-2 px-3 py-1.5 rounded-full bg-white/5 border border-white/10 text-sm text-white">
+            Adding to: <span className="font-medium">{collectionName}</span>
+            <button
+              onClick={() => setCollectionDismissed(true)}
+              className="ml-1 text-muted-foreground hover:text-white transition-colors"
+              aria-label="Remove collection"
+            >
+              <X className="w-3.5 h-3.5" />
+            </button>
+          </span>
+        </div>
+      )}
+
       <div 
         {...getRootProps()} 
         className={`border-2 border-dashed rounded-2xl p-12 text-center transition-all cursor-pointer ${

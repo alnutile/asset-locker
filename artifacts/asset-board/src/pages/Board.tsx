@@ -20,7 +20,13 @@ export default function Board() {
   const { data: authData } = useGetCurrentAuthUser();
   const [, setLocation] = useLocation();
   const [activeCollectionId, setActiveCollectionId] = useState<string | null>(null);
+  const [activeCollectionName, setActiveCollectionName] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState("");
+
+  const handleSelectCollection = (collection: { id: string; name: string } | null) => {
+    setActiveCollectionId(collection?.id ?? null);
+    setActiveCollectionName(collection?.name ?? null);
+  };
   
   const { data: assetsData, isLoading } = useListAssets(
     {
@@ -50,7 +56,7 @@ export default function Board() {
     <div className="flex h-screen bg-background text-foreground overflow-hidden">
       <Sidebar 
         activeCollectionId={activeCollectionId} 
-        onSelectCollection={setActiveCollectionId} 
+        onSelectCollection={handleSelectCollection} 
       />
 
       <div className="flex-1 flex flex-col h-full min-w-0">
@@ -151,7 +157,8 @@ export default function Board() {
           </DialogHeader>
           <div className="mt-4">
             <Uploader 
-              collectionId={activeCollectionId} 
+              collectionId={activeCollectionId}
+              collectionName={activeCollectionName}
               onComplete={() => setIsUploadOpen(false)} 
             />
           </div>
