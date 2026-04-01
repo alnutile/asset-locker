@@ -16,6 +16,13 @@ function requireAuth(req: Request, res: Response): boolean {
   return true;
 }
 
+const ALLOWED_PROVIDERS = ["freepik"] as const;
+type AllowedProvider = (typeof ALLOWED_PROVIDERS)[number];
+
+function isAllowedProvider(p: string): p is AllowedProvider {
+  return (ALLOWED_PROVIDERS as readonly string[]).includes(p);
+}
+
 const UpsertIntegrationBody = z.object({
   provider: z.string().min(1),
   apiKey: z.string().min(1),
@@ -61,6 +68,11 @@ router.post("/integrations", async (req: Request, res: Response) => {
   }
 
   const { provider, apiKey } = parsed.data;
+
+  if (!isAllowedProvider(provider)) {
+    res.status(400).json({ error: `Unsupported provider: ${provider}` });
+    return;
+  }
 
   try {
     const existing = await db

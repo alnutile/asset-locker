@@ -65,6 +65,7 @@ function FreepikIntegrationCard({ queryClient, toast }: CardProps) {
 
   const [apiKey, setApiKey] = useState("");
   const [showKey, setShowKey] = useState(false);
+  const [isUpdating, setIsUpdating] = useState(false);
 
   const handleSave = () => {
     if (!apiKey.trim()) return;
@@ -73,8 +74,9 @@ function FreepikIntegrationCard({ queryClient, toast }: CardProps) {
       {
         onSuccess: () => {
           setApiKey("");
+          setIsUpdating(false);
           queryClient.invalidateQueries({ queryKey: ["/api/integrations"] });
-          toast({ title: "Freepik connected", description: "Your API key has been saved." });
+          toast({ title: isConnected ? "API key updated" : "Freepik connected", description: "Your API key has been saved." });
         },
         onError: () => {
           toast({ title: "Error", description: "Failed to save API key.", variant: "destructive" });
@@ -136,44 +138,61 @@ function FreepikIntegrationCard({ queryClient, toast }: CardProps) {
         </a>
       </p>
 
-      {isConnected ? (
+      {isConnected && !isUpdating ? (
         <div className="flex items-center justify-between bg-background/50 border border-white/5 rounded-xl p-4">
           <p className="text-sm text-muted-foreground">API key saved securely.</p>
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={handleDisconnect}
-            disabled={deleteMut.isPending}
-            className="text-red-400 hover:text-red-300 hover:bg-red-400/10"
-          >
-            {deleteMut.isPending ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : "Disconnect"}
-          </Button>
+          <div className="flex items-center gap-2">
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() => setIsUpdating(true)}
+              className="text-muted-foreground hover:text-white"
+            >
+              Update Key
+            </Button>
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={handleDisconnect}
+              disabled={deleteMut.isPending}
+              className="text-red-400 hover:text-red-300 hover:bg-red-400/10"
+            >
+              {deleteMut.isPending ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : "Disconnect"}
+            </Button>
+          </div>
         </div>
       ) : (
-        <div className="flex gap-2">
-          <div className="relative flex-1">
-            <Input
-              type={showKey ? "text" : "password"}
-              placeholder="Paste your Freepik API key"
-              value={apiKey}
-              onChange={(e) => setApiKey(e.target.value)}
-              onKeyDown={(e) => e.key === "Enter" && handleSave()}
-              className="pr-10 bg-background/50 border-white/10"
-            />
-            <button
-              type="button"
-              onClick={() => setShowKey((v) => !v)}
-              className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-white transition-colors"
+        <div className="space-y-2">
+          <div className="flex gap-2">
+            <div className="relative flex-1">
+              <Input
+                type={showKey ? "text" : "password"}
+                placeholder={isUpdating ? "Enter new API key" : "Paste your Freepik API key"}
+                value={apiKey}
+                onChange={(e) => setApiKey(e.target.value)}
+                onKeyDown={(e) => e.key === "Enter" && handleSave()}
+                className="pr-10 bg-background/50 border-white/10"
+              />
+              <button
+                type="button"
+                onClick={() => setShowKey((v) => !v)}
+                className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-white transition-colors"
+              >
+                {showKey ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+              </button>
+            </div>
+            <Button
+              onClick={handleSave}
+              disabled={!apiKey.trim() || upsertMut.isPending}
             >
-              {showKey ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-            </button>
+              {upsertMut.isPending ? <Loader2 className="w-4 h-4 animate-spin" /> : isUpdating ? "Save" : "Connect"}
+            </Button>
+            {isUpdating && (
+              <Button variant="ghost" onClick={() => { setIsUpdating(false); setApiKey(""); }}>
+                Cancel
+              </Button>
+            )}
           </div>
-          <Button
-            onClick={handleSave}
-            disabled={!apiKey.trim() || upsertMut.isPending}
-          >
-            {upsertMut.isPending ? <Loader2 className="w-4 h-4 animate-spin" /> : "Connect"}
-          </Button>
         </div>
       )}
     </div>
