@@ -132,6 +132,11 @@ router.delete("/integrations/:provider", async (req: Request, res: Response) => 
   const userId = req.user!.id;
   const { provider } = req.params;
 
+  if (!isAllowedProvider(provider)) {
+    res.status(400).json({ error: `Unsupported provider: ${provider}` });
+    return;
+  }
+
   try {
     const result = await db
       .delete(userIntegrationsTable)
