@@ -31,6 +31,7 @@ export default function FreepikBrowser({ open, onOpenChange, collectionId }: Fre
   const [searchInput, setSearchInput] = useState("");
   const [page, setPage] = useState(1);
   const [allResources, setAllResources] = useState<FreepikResource[]>([]);
+  const [accumulatedQuery, setAccumulatedQuery] = useState("");
   const [importingId, setImportingId] = useState<string | null>(null);
 
   const sentinelRef = useRef<HTMLDivElement | null>(null);
@@ -58,20 +59,20 @@ export default function FreepikBrowser({ open, onOpenChange, collectionId }: Fre
 
   useEffect(() => {
     if (data?.resources) {
-      if (page === 1) {
-        setAllResources(data.resources as FreepikResource[]);
+      const incomingResources = data.resources as FreepikResource[];
+      if (page === 1 || accumulatedQuery !== query) {
+        setAllResources(incomingResources);
+        setAccumulatedQuery(query);
       } else {
         setAllResources((prev) => {
           const existingIds = new Set(prev.map((r) => r.id));
-          const newOnes = (data.resources as FreepikResource[]).filter(
-            (r) => !existingIds.has(r.id),
-          );
+          const newOnes = incomingResources.filter((r) => !existingIds.has(r.id));
           return [...prev, ...newOnes];
         });
       }
       isFetchingMoreRef.current = false;
     }
-  }, [data, page]);
+  }, [data, page, query, accumulatedQuery]);
 
   const handleSearch = () => {
     const trimmed = searchInput.trim();
@@ -116,6 +117,7 @@ export default function FreepikBrowser({ open, onOpenChange, collectionId }: Fre
       setPage(1);
       setQuery("");
       setSearchInput("");
+      setAccumulatedQuery("");
       isFetchingMoreRef.current = false;
     }
   }, [open]);
